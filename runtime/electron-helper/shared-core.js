@@ -4,7 +4,7 @@
  */
 var PetShared = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-	//#region src/shared/constants.ts
+	// src/shared/constants.ts
 	/**
 	* 共享常量叶子：画布几何、播放扩展名与插件 HTTP 挂载路径。
 	* 路径对两端语义不同——宿主只认服务端路由段，浏览器才带挂载前缀，因此拆成两个导出。
@@ -82,8 +82,7 @@ var PetShared = (function(exports) {
 	*  素材从仓库 Release 的 assets-mov tag 取，放进 main-animation/mov/ 后重新构建；
 	*  npm 包用户改产物里的同名常量。 */
 	const ANIMATION_EXT = ".webm";
-	//#endregion
-	//#region src/shared/pickers.ts
+	// src/shared/pickers.ts
 	/** 从池里等概率抽一个；exclude 避开某个名字（减少连续重复）。 */
 	const pick = (pool, exclude) => {
 		const entries = exclude ? pool.filter((n) => n !== exclude) : pool;
@@ -163,8 +162,7 @@ var PetShared = (function(exports) {
 			name: pick(cat.actions, current)
 		};
 	};
-	//#endregion
-	//#region src/shared/displays.ts
+	// src/shared/displays.ts
 	/** 矩形右缘（不含）。 */
 	const rectRight = (r) => r.x + r.width;
 	/** 矩形下缘（不含）。 */
@@ -177,10 +175,10 @@ var PetShared = (function(exports) {
 			width: 0,
 			height: 0
 		};
-		let x0 = Infinity;
-		let y0 = Infinity;
-		let x1 = -Infinity;
-		let y1 = -Infinity;
+		let x0 = 1e400;
+		let y0 = 1e400;
+		let x1 = -1e400;
+		let y1 = -1e400;
 		for (const r of rects) {
 			x0 = Math.min(x0, r.x);
 			y0 = Math.min(y0, r.y);
@@ -215,7 +213,7 @@ var PetShared = (function(exports) {
 	/** 离点最近的屏下标；空列表返回 −1。用于宠物落在空洞或屏幕被拔掉后归位。 */
 	const nearestIndex = (rects, x, y) => {
 		let best = -1;
-		let bestD = Infinity;
+		let bestD = 1e400;
 		for (let i = 0; i < rects.length; i++) {
 			const d = distToRectSq(rects[i], x, y);
 			if (d < bestD) {
@@ -270,8 +268,7 @@ var PetShared = (function(exports) {
 		width: r.width,
 		height: r.height
 	}));
-	//#endregion
-	//#region src/shared/motion.ts
+	// src/shared/motion.ts
 	/**
 	* 移动几何、角落定位与窗口落位：纯计算，无 DOM / ref，可独立单测。
 	* 移动规划归一化为视口比例，px 换算由调用方完成；角落定位返回宠物根节点左上角的像素坐标。
@@ -402,8 +399,7 @@ var PetShared = (function(exports) {
 	* @returns 上报前用于比对的字符串键。
 	*/
 	const windowFitKey = (fit) => fit.x + "," + fit.y + "," + fit.width + "," + fit.height + "," + fit.offsetX + "," + fit.offsetY;
-	//#endregion
-	//#region src/shared/balance/tone.ts
+	// src/shared/balance/tone.ts
 	const QUOTA_WARN_PERCENT = 70;
 	const QUOTA_CRIT_PERCENT = 90;
 	/** 按已用百分比取配色档位。 */
@@ -412,8 +408,7 @@ var PetShared = (function(exports) {
 		if (percent >= 70) return "warn";
 		return "ok";
 	}
-	//#endregion
-	//#region src/shared/balance/parse.ts
+	// src/shared/balance/parse.ts
 	/** 合法 tag：只开放排版布局需要的几个；`script`、`style`、`iframe`、`svg` 之类一律不认，非法 tag 整树作废。 */
 	const CUSTOM_TAGS = [
 		"div",
@@ -697,8 +692,7 @@ var PetShared = (function(exports) {
 		}
 		return null;
 	}
-	//#endregion
-	//#region src/shared/balance/handlers/custom.ts
+	// src/shared/balance/handlers/custom.ts
 	/** custom 形态的展示规则：只有百分比与节点树有值，行数据一律为空。 */
 	const customHandler = {
 		/** 百分比由第三方直接给（他才知道自己那套额度的分母）；没给则不播档位动画 */
@@ -708,8 +702,7 @@ var PetShared = (function(exports) {
 		detail: () => [],
 		views: (v) => v.custom?.views
 	};
-	//#endregion
-	//#region src/shared/balance/handlers/money.ts
+	// src/shared/balance/handlers/money.ts
 	/**
 	* 各币种按自己的基准算剩余比例，相加后折算成已用百分比。
 	*
@@ -763,8 +756,7 @@ var PetShared = (function(exports) {
 		percent: moneyPercent,
 		rows: moneyRows
 	};
-	//#endregion
-	//#region src/shared/balance/handlers/points.ts
+	// src/shared/balance/handlers/points.ts
 	/**
 	* 与 money 同一套「按基准折算」的数学，数据来自 points 而非 wallets。
 	*
@@ -797,8 +789,7 @@ var PetShared = (function(exports) {
 		percent: pointsPercent,
 		rows: pointsRows
 	};
-	//#endregion
-	//#region src/shared/balance/handlers/windows.ts
+	// src/shared/balance/handlers/windows.ts
 	/**
 	* windows 形态：三窗口用量的百分比口径、气泡文案与最紧迫窗口判定。
 	*
@@ -995,8 +986,7 @@ var PetShared = (function(exports) {
 		detail: windowsDetail,
 		usage: windowsUsage
 	};
-	//#endregion
-	//#region src/shared/balance/handlers/index.ts
+	// src/shared/balance/handlers/index.ts
 	/** 每种形态的展示规则；新增形态必须在此补齐，否则类型检查报错。 */
 	const HANDLERS = {
 		windows: windowsHandler,
@@ -1004,8 +994,7 @@ var PetShared = (function(exports) {
 		points: pointsHandler,
 		custom: customHandler
 	};
-	//#endregion
-	//#region src/shared/balance/percent.ts
+	// src/shared/balance/percent.ts
 	/**
 	* 档位百分比入口与档位索引：宠物动画的驱动依据。
 	*
@@ -1033,8 +1022,7 @@ var PetShared = (function(exports) {
 		const i = Math.floor(p / 20);
 		return i < 5 ? i : 4;
 	}
-	//#endregion
-	//#region src/shared/balance/view.ts
+	// src/shared/balance/view.ts
 	/**
 	* 气泡行数据的主出口：把余额状态转成气泡行，浏览器与桌面共用同一份内容与文案。
 	*
@@ -1131,8 +1119,7 @@ var PetShared = (function(exports) {
 	function customClickable(state) {
 		return (customViews(state)?.length ?? 0) > 1;
 	}
-	//#endregion
-	//#region src/shared/balance/notice.ts
+	// src/shared/balance/notice.ts
 	/**
 	* 判定本次是否弹气泡，并给出供下次比较的原因 key。
 	*
@@ -1155,8 +1142,7 @@ var PetShared = (function(exports) {
 			key
 		};
 	}
-	//#endregion
-	//#region src/shared/whisper.ts
+	// src/shared/whisper.ts
 	/** 碎碎念文本 → 气泡行（两端共用同一份行数据）。 */
 	function whisperBubbleView(state) {
 		if (state.ok) return [{
@@ -1208,8 +1194,7 @@ var PetShared = (function(exports) {
 		img.alt = "";
 		return img;
 	}
-	//#endregion
-	//#region src/shared/config.ts
+	// src/shared/config.ts
 	/** 显示开关白名单：两态就够——桌面进程跑着就显示桌面宠物，浏览器打开网页就显示网页宠物。 */
 	const PET_DISPLAYS = ["both", "none"];
 	/** 老配置（web / desktop / 缺失）一律当作显示：这两个值只表达"只在一端出现"，
@@ -1254,8 +1239,7 @@ var PetShared = (function(exports) {
 		}
 		return out;
 	}
-	//#endregion
-	//#region src/shared/work-status.ts
+	// src/shared/work-status.ts
 	/**
 	* 工作状态联动：档位常量与快照解析。
 	* 宿主半侧有自包含的实现（DSH 单文件加载约束，宿主不 import 本目录），负责监听 DSH 会话事件
@@ -1293,8 +1277,7 @@ var PetShared = (function(exports) {
 			sessionId
 		};
 	}
-	//#endregion
-	//#region src/shared/sprite.ts
+	// src/shared/sprite.ts
 	/**
 	* 精灵图的纯换算：动画名 → 行号、行内第几帧 → background-position、一段动画的时长。
 	* 只做算术与查表，不碰 DOM、不读时钟——播放由客户端动画链驱动，视图只消费这里的结果。
@@ -1397,8 +1380,7 @@ var PetShared = (function(exports) {
 		const last = Math.max(0, Math.floor(spec.columns) - 1);
 		return Math.min(last, Math.max(0, Math.floor(Math.max(0, elapsedSec) * fps)));
 	}
-	//#endregion
-	//#region src/shared/fonts.ts
+	// src/shared/fonts.ts
 	/** 字体预设清单：顺序即设置页下拉框的显示顺序（第一项为默认）。
 	*  candy 是唯一随包发布的字体，CSS 名 "ShangshouSoftCandy" 由我们自己起，改名须同步两端的 @font-face。
 	*  其余都是系统字体，机器上没装时由字体栈后面的兜底自然回退，不报错也不空白。 */
@@ -1495,8 +1477,7 @@ var PetShared = (function(exports) {
 		const overlap = (Number(size) || 0) * BUBBLE_OVERLAP_RATIO;
 		return Math.max(0, Math.ceil(bubbleMaxHeightPx(font, size) - overlap));
 	}
-	//#endregion
-	//#region src/shared/notify.ts
+	// src/shared/notify.ts
 	/**
 	* 系统通知：DSH 事件帧 → toast 文案的映射，只随浏览器半侧走。
 	* 帧由宿主半侧监听 DSH 宿主事件生成（见 host/notify-events.ts），浏览器轮询 /notify 的增量队列消费本映射。
@@ -1745,8 +1726,7 @@ var PetShared = (function(exports) {
 			default: return null;
 		}
 	}
-	//#endregion
-	//#region src/shared/menu/filter.ts
+	// src/shared/menu/filter.ts
 	/** 稳定键：睡眠入口醒着叫「睡觉」、睡着叫「起来」共用一个键；
 	*  显示开关的叶子动作是 `set-display`，配置里沿用 `display`（设置页菜单目录的键）。 */
 	const KEY_ALIAS = {
@@ -1790,8 +1770,7 @@ var PetShared = (function(exports) {
 		}
 		return out;
 	}
-	//#endregion
-	//#region src/shared/menu/catalog.ts
+	// src/shared/menu/catalog.ts
 	/** 设置页「右键菜单」卡的菜单项目录：id、文案与是否仅桌面端有。 */
 	/** 设置页的固定项顺序（按桌面端排法；网页端会忽略 open-site / reload 两项）。 */
 	const MENU_ORDER = [
@@ -1830,8 +1809,7 @@ var PetShared = (function(exports) {
 	};
 	/** 只有桌面端才有的项：网页端不显示，但可以在设置页里决定它们在桌面端的位置。 */
 	const MENU_DESKTOP_ONLY = /* @__PURE__ */ new Set(["open-site", "reload"]);
-	//#endregion
-	//#region src/shared/menu/tree.ts
+	// src/shared/menu/tree.ts
 	/** 睡着时仍然放行的菜单动作：维护类、「叫醒它」本身，以及第三方菜单项。
 	*  第三方要做什么由它自己决定——真去驱动宠物时会带占用锁调接口，宿主闸门在那一层再判
 	*  （锁优先）。在渲染端先拦掉，等于让「更多」里的第三方入口在睡觉时整体失效。 */
@@ -1987,8 +1965,7 @@ var PetShared = (function(exports) {
 	function isNoMirrorAnimation(categories, anim) {
 		return (categories ?? []).some((c) => c.noMirror === true && c.actions.includes(anim));
 	}
-	//#endregion
-	//#region src/shared/menu/css.ts
+	// src/shared/menu/css.ts
 	/**
 	* 右键菜单样式：只列选择器与规则，注入由挂载侧统一负责。
 	*
@@ -2021,8 +1998,7 @@ var PetShared = (function(exports) {
 		".dsh-pet-menu-hint{color:#9aa0a6;font-size:12px;flex:none;white-space:nowrap}",
 		".dsh-pet-menu-arrow{color:#9aa0a6;font-size:12px;flex:none}"
 	].join("");
-	//#endregion
-	//#region src/shared/menu/position.ts
+	// src/shared/menu/position.ts
 	/** 面板与边界、面板之间的间距（px）。 */
 	const PANEL_GAP = 4;
 	/**
@@ -2074,8 +2050,7 @@ var PetShared = (function(exports) {
 			top: clampY(topAtItem)
 		};
 	}
-	//#endregion
-	//#region src/shared/menu/mount.ts
+	// src/shared/menu/mount.ts
 	function isBranchNode(n) {
 		return "children" in n && Array.isArray(n.children);
 	}
@@ -2258,8 +2233,7 @@ var PetShared = (function(exports) {
 			close
 		};
 	}
-	//#endregion
-	//#region src/shared/chat/image-pick.ts
+	// src/shared/chat/image-pick.ts
 	/**
 	* 对话图片的挑选与本地预览：判断是不是图、读成 data URL 给缩略图。
 	* 不压缩、不编码、不发网络——真正送图的那一步在接入时另加，预算逻辑也会落在这里。
@@ -2468,8 +2442,7 @@ var PetShared = (function(exports) {
 		};
 		return encodeCanvas(drawToCanvas(img, targetSize(width, height)));
 	}
-	//#endregion
-	//#region src/shared/hear.ts
+	// src/shared/hear.ts
 	/**
 	* 端侧语音输入：录一段话，拼成宿主认可的 WAV，`POST /voice/hear` 换回文字。
 	*
@@ -2681,8 +2654,7 @@ var PetShared = (function(exports) {
 			cancel: teardown
 		};
 	}
-	//#endregion
-	//#region src/shared/chat/hear-control.ts
+	// src/shared/chat/hear-control.ts
 	/**
 	* 「按住说话」的控件：话筒按钮的四种状态、录音、识别结果落点。
 	*
@@ -2850,8 +2822,7 @@ var PetShared = (function(exports) {
 			}
 		};
 	}
-	//#endregion
-	//#region src/shared/chat/icons.ts
+	// src/shared/chat/icons.ts
 	/**
 	* 对话弹窗里的三枚内联 SVG 图标。
 	* 不用 emoji：同一个符号在不同字体回退链下会被渲染成异体字形（上传用的 🖼 在 Windows 上就是如此）。
@@ -2925,8 +2896,7 @@ var PetShared = (function(exports) {
 		}));
 		return svg;
 	}
-	//#endregion
-	//#region src/shared/chat/length.ts
+	// src/shared/chat/length.ts
 	/** 对话的发送上限，不是草稿的编辑上限。与宿主一致，按去首尾空白后的 UTF-16 长度计。 */
 	const CHAT_MESSAGE_LIMIT = 2e3;
 	/** 文本可以保留在草稿里，但超长时不应发给宿主。 */
@@ -2991,8 +2961,7 @@ var PetShared = (function(exports) {
 		tag.textContent = CHAT_CSS;
 		document.head.appendChild(tag);
 	}
-	//#endregion
-	//#region src/shared/chat/dom.ts
+	// src/shared/chat/dom.ts
 	/**
 	* 对话弹窗的 DOM 装配：输入框、上传/截屏/按住说话三枚按钮、待发送图片缩略图、提示行与错误行。
 	* 只建元素并把能力接上，不发送、不定位、不管关闭；录音的状态机在 chat/hear-control。
@@ -3232,8 +3201,7 @@ var PetShared = (function(exports) {
 		if (watch.endedWithin(now)) return "swallow";
 		return "send";
 	}
-	//#endregion
-	//#region src/shared/chat/layout.ts
+	// src/shared/chat/layout.ts
 	/** 取工作区与视口的交集，留少量内边距；异常或无交集时退回视口。 */
 	function chatDialogBounds(clamp, width, height) {
 		let bounds = {
@@ -3274,8 +3242,7 @@ var PetShared = (function(exports) {
 			y: Math.max(bounds.y, Math.min(anchor.y, bounds.y + bounds.h - height))
 		};
 	}
-	//#endregion
-	//#region src/shared/chat/send.ts
+	// src/shared/chat/send.ts
 	/** 对话要等 LLM 生成回复，比碎碎念（30s）放宽一倍 */
 	const SEND_TIMEOUT_MS = 6e4;
 	/**
@@ -3307,8 +3274,7 @@ var PetShared = (function(exports) {
 		};
 		return { ok: true };
 	}
-	//#endregion
-	//#region src/shared/chat/dialog.ts
+	// src/shared/chat/dialog.ts
 	/**
 	* 对话输入弹窗的挂载与生命周期：定位、关闭、发送。
 	* 两端共用同一份实现；它只经注入的 baseUrl/surface 说话，不读配置、不读写记忆。
@@ -3463,8 +3429,7 @@ var PetShared = (function(exports) {
 			flash: dom.flash
 		};
 	}
-	//#endregion
-	//#region src/shared/hotkey.ts
+	// src/shared/hotkey.ts
 	/** 这些地方按键属于打字，不能抢：输入框、文本域、下拉、contenteditable。 */
 	function isTypingTarget(target) {
 		const el = target;
@@ -3485,8 +3450,7 @@ var PetShared = (function(exports) {
 		if (String(e.key).toLowerCase() !== key) return false;
 		return !isTypingTarget(e.target);
 	}
-	//#endregion
-	//#region src/shared/chat/hear-hold.ts
+	// src/shared/chat/hear-hold.ts
 	/**
 	* 「按住说话」的悬停快捷键：按住 `M` 开录，松手收尾。
 	*
@@ -3537,8 +3501,7 @@ var PetShared = (function(exports) {
 			release
 		};
 	}
-	//#endregion
-	//#region src/shared/chat/hotkey.ts
+	// src/shared/chat/hotkey.ts
 	/**
 	* 悬停快捷键的判据：鼠标停在某只宠物上时，按 `L` 打开对话、按 `S` 截图。
 	* 按键规则归 shared/hotkey，本模块只绑定「哪个键 + 菜单文案」。
@@ -3566,8 +3529,7 @@ var PetShared = (function(exports) {
 	function isCaptureHotkey(e) {
 		return isBareKey(e, "s");
 	}
-	//#endregion
-	//#region src/shared/physics/constants.ts
+	// src/shared/physics/constants.ts
 	/** 拖拽弹簧刚度：越大跟手越紧。 */
 	const SPRING_K = 200;
 	/** 拖拽弹簧阻尼：ζ = c/(2√k) ≈ 1.06，过阻尼，不 overshoot。 */
@@ -3649,8 +3611,7 @@ var PetShared = (function(exports) {
 	const SUBSTEP_MAX = 64;
 	/** 多宠物碰撞恢复系数：能量损失约 0.5%（e = 0.995，接近完全弹性）。 */
 	const PET_BOUNCE_E = .995;
-	//#endregion
-	//#region src/shared/physics/squash.ts
+	// src/shared/physics/squash.ts
 	/**
 	* 落地挤压：按冲击速度换算出瞬时压扁比例。
 	*
@@ -3674,8 +3635,7 @@ var PetShared = (function(exports) {
 		const f = 1 + 2.70158 * Math.pow(p - 1, 3) + 1.70158 * Math.pow(p - 1, 2);
 		return Math.min(1.12, squash + (1 - squash) * Math.max(f, 0));
 	};
-	//#endregion
-	//#region src/shared/physics/tilt.ts
+	// src/shared/physics/tilt.ts
 	/**
 	* 飞行身体倾斜：按速度向量取角度，并拼进宠物视频的 transform。纯计算，不碰 DOM 与时钟。
 	*/
@@ -3753,8 +3713,7 @@ var PetShared = (function(exports) {
 		}
 		return parts.join(" ");
 	};
-	//#endregion
-	//#region src/shared/physics/contact.ts
+	// src/shared/physics/contact.ts
 	/** 每个接触面的单位法向（nx, ny），朝向可通行的一侧。 */
 	const CONTACT_NORMALS = {
 		left: {
@@ -3814,8 +3773,7 @@ var PetShared = (function(exports) {
 			return normal < 1 && tangent < 15;
 		});
 	};
-	//#endregion
-	//#region src/shared/physics/throw.ts
+	// src/shared/physics/throw.ts
 	/** 由 W/H/size 计算抛掷碰撞边界：身体（盒内缩 sideAllow）贴屏幕边缘才反弹。 */
 	const throwBounds = (o) => {
 		const h = o.size * 9 / 16;
@@ -4108,8 +4066,7 @@ var PetShared = (function(exports) {
 	* @returns 本帧终点状态、所在屏及归约后的碰撞与接触信息。
 	*/
 	const throwFrameRegion = (s, dtRaw, space, physics = DEFAULT_PHYSICS, lockScreen = -1, gravity) => runThrowSubsteps(s, dtRaw, (cur, subDt) => throwStepRegion(cur, subDt, space, physics, lockScreen, gravity));
-	//#endregion
-	//#region src/shared/physics/spring.ts
+	// src/shared/physics/spring.ts
 	/**
 	* 跟手弹簧与限速：把指针位移变成平滑的跟手速度。
 	*
@@ -4126,8 +4083,7 @@ var PetShared = (function(exports) {
 		if (speed <= 0) return 0;
 		return MAX_THROW_SPEED * (1 - Math.exp(-speed / MAX_THROW_SPEED));
 	};
-	//#endregion
-	//#region src/shared/physics/release.ts
+	// src/shared/physics/release.ts
 	/** 剔除保留窗口外的旧采样；采样按时间追加，所以只需从头裁。 */
 	const trimTrail = (trail, now) => {
 		const cutoff = now - 200;
@@ -4213,7 +4169,7 @@ var PetShared = (function(exports) {
 		if (segSpeeds.length >= 2) {
 			const lastSeg = segSpeeds[segSpeeds.length - 1];
 			const firstSeg = segSpeeds[0];
-			accel = (lastSeg.speed - firstSeg.speed) / Math.max((lastSeg.tEnd - firstSeg.tEnd) / 1e3, 20 / 1e3);
+			accel = (lastSeg.speed - firstSeg.speed) / Math.max((lastSeg.tEnd - firstSeg.tEnd) / 1e3, .02);
 		}
 		const speedBeforeClamp = (.5 * baseSpeed + PEAK_WEIGHT * peakSpeed) * (1 + Math.min(Math.max(accel, 0) / ACCEL_REF, 1) * ACCEL_GAIN_MAX);
 		const speed = softClampSpeed(speedBeforeClamp) * physics.throwPower;
@@ -4223,8 +4179,7 @@ var PetShared = (function(exports) {
 			vy: baseVy / baseSpeed * speed
 		};
 	};
-	//#endregion
-	//#region src/shared/physics/collide.ts
+	// src/shared/physics/collide.ts
 	/**
 	* 宠物之间的碰撞：包围盒换算、重叠判定与一次弹性分离。
 	*
@@ -4300,8 +4255,7 @@ var PetShared = (function(exports) {
 			dy: sign * oy / 2
 		};
 	};
-	//#endregion
-	//#region src/shared/physics/impact.ts
+	// src/shared/physics/impact.ts
 	/** 撞击动画的触发判定：开关、池子、撞击速度下限，以及「当前正在播的就是一段撞击动画」。 */
 	/** 撞击速度下限（px/s）：低于它的轻碰不播——落地摩擦与贴边的小弹跳不该刷动画。 */
 	const IMPACT_ANIM_MIN_SPEED = 1200;
@@ -4322,8 +4276,7 @@ var PetShared = (function(exports) {
 		if (!(speed >= 1200)) return false;
 		return !pool.includes(current);
 	}
-	//#endregion
-	//#region src/shared/score.ts
+	// src/shared/score.ts
 	/**
 	* 点击积分：飞行中的宠物被点击时按速度与体型算分，速度越快、宠物越小分越高。
 	* 不负责达标判定与展示——阈值由调用方判，弹窗与粒子在 score-popup。
@@ -4340,8 +4293,7 @@ var PetShared = (function(exports) {
 		if (speed <= 0 || size <= 0) return 0;
 		return Math.max(1, Math.round(speed / SCORE_SPEED_PER_POINT * (462 / size)));
 	};
-	//#endregion
-	//#region src/shared/score-popup.ts
+	// src/shared/score-popup.ts
 	/** 弹窗展示时长（ms）：积分反馈比气泡（10s）短，够读即可。 */
 	const SCORE_POPUP_DURATION_MS = 2200;
 	/** 弹窗样式 —— 两端注入同一份。 */
@@ -4490,8 +4442,7 @@ var PetShared = (function(exports) {
 			close
 		};
 	}
-	//#endregion
-	//#region src/shared/state.ts
+	// src/shared/state.ts
 	/**
 	* 轮询状态（/state）的客户端侧纯逻辑：拉取、叶子拍平、与基线比对。
 	* 不负责写状态——动作端点只回执，数据只有一个出口；路径只按已知前后缀解析成落点
@@ -4864,8 +4815,7 @@ var PetShared = (function(exports) {
 			clearTimeout(timer);
 		}
 	}
-	//#endregion
-	//#region src/shared/focus.ts
+	// src/shared/focus.ts
 	/**
 	* 叫窗口与「打开软件」去向的共享判定：桌面 helper 与浏览器半侧共用同一份。
 	* 只做判定与一次 POST，不持有状态；宿主侧实现见 host/reveal.ts。
@@ -4910,8 +4860,7 @@ var PetShared = (function(exports) {
 			return false;
 		}
 	}
-	//#endregion
-	//#region src/shared/env-icon.ts
+	// src/shared/env-icon.ts
 	/** 描边线。 */
 	const line = (x1, y1, x2, y2) => ({
 		kind: "line",
@@ -5119,8 +5068,7 @@ var PetShared = (function(exports) {
 	function envIconShapes(code) {
 		return ICONS.get(code) ?? FALLBACK;
 	}
-	//#endregion
-	//#region src/shared/env-view.ts
+	// src/shared/env-view.ts
 	/**
 	* 环境气泡的视图模型：把 `sections.env` 的读数折成两端都能直接渲染的行。
 	*
@@ -5176,8 +5124,7 @@ var PetShared = (function(exports) {
 			...observed === void 0 ? {} : { footer: "观测 " + observed }
 		};
 	}
-	//#endregion
-	//#region src/shared/bubble-hold.ts
+	// src/shared/bubble-hold.ts
 	/** 播完（或失败）后再留这么久，让人看完最后一个字（ms）。 */
 	const BUBBLE_HOLD_TAIL_MS = 1500;
 	/**
@@ -5243,8 +5190,7 @@ var PetShared = (function(exports) {
 			on: true
 		};
 	}
-	//#endregion
-	//#region src/shared/sleep-hotkey.ts
+	// src/shared/sleep-hotkey.ts
 	/**
 	* 睡觉的悬停快捷键：鼠标停在宠物上时按 `Z` 切换睡 / 醒。
 	*
@@ -5264,8 +5210,7 @@ var PetShared = (function(exports) {
 	function isSleepHotkey(e) {
 		return isBareKey(e, "z");
 	}
-	//#endregion
-	//#region src/shared/todo/types.ts
+	// src/shared/todo/types.ts
 	/** 读一个数字，非法回落。 */
 	function numberOr$1(raw, fallback) {
 		return typeof raw === "number" && Number.isFinite(raw) ? raw : fallback;
@@ -5327,8 +5272,7 @@ var PetShared = (function(exports) {
 			return a.createdAt - b.createdAt;
 		});
 	}
-	//#endregion
-	//#region src/shared/todo/api.ts
+	// src/shared/todo/api.ts
 	/**
 	* 待办接口的浏览器侧封装：取清单、新建、修改、删除。
 	*
@@ -5432,8 +5376,7 @@ var PetShared = (function(exports) {
 			value: typeof result.body.removed === "number" ? result.body.removed : 0
 		};
 	}
-	//#endregion
-	//#region src/shared/todo/format.ts
+	// src/shared/todo/format.ts
 	const MINUTE_MS$1 = 6e4;
 	const HOUR_MS$1 = 60 * MINUTE_MS$1;
 	const DAY_MS = 24 * HOUR_MS$1;
@@ -5560,8 +5503,7 @@ var PetShared = (function(exports) {
 		if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
 		return date.getTime();
 	}
-	//#endregion
-	//#region src/shared/todo/calendar.ts
+	// src/shared/todo/calendar.ts
 	/**
 	* 某个月的日历格：从周一起算，补满最后一整周。
 	*
@@ -5583,8 +5525,7 @@ var PetShared = (function(exports) {
 		}
 		return cells;
 	}
-	//#endregion
-	//#region src/shared/todo/due-picker.ts
+	// src/shared/todo/due-picker.ts
 	/**
 	* 待办的到期时间选择器：一个显示当前值的按钮 + 内嵌日历。
 	*
@@ -5846,8 +5787,7 @@ var PetShared = (function(exports) {
 			dispose: () => document.removeEventListener("mousedown", onDocMouseDown, true)
 		};
 	}
-	//#endregion
-	//#region src/shared/note/icons.ts
+	// src/shared/note/icons.ts
 	/**
 	* 图标画法表。
 	*
@@ -5941,8 +5881,7 @@ var PetShared = (function(exports) {
 		}
 		return svg;
 	}
-	//#endregion
-	//#region src/shared/todo/render.ts
+	// src/shared/todo/render.ts
 	/**
 	* 待办面板的 DOM 骨架与清单渲染：只拼元素、绑事件，不取数、不定位、不关弹窗。
 	*
@@ -6131,8 +6070,7 @@ var PetShared = (function(exports) {
 		parts.duePicker.el.disabled = busy;
 		parts.addButton.disabled = busy;
 	}
-	//#endregion
-	//#region src/shared/todo/styles.ts
+	// src/shared/todo/styles.ts
 	/**
 	* 待办面板的样式：面板本体是气泡槽里的一个气泡，外框沿用气泡的白底圆角与尾巴。
 	*
@@ -6288,8 +6226,7 @@ var PetShared = (function(exports) {
 		const overlap = (Number(size) || 0) * BUBBLE_OVERLAP_RATIO;
 		return Math.max(0, Math.ceil(panelPx - overlap));
 	}
-	//#endregion
-	//#region src/shared/todo/panel.ts
+	// src/shared/todo/panel.ts
 	/**
 	* 待办面板的内容与生命周期：取数、提交、删除、忙碌态，以及「点面板外收起」的意图转发。
 	* 不负责定位与显隐：面板是气泡槽的一个槽位，位置与谁显示都由槽位决定。
@@ -6397,8 +6334,7 @@ var PetShared = (function(exports) {
 			}
 		};
 	}
-	//#endregion
-	//#region src/shared/todo/hotkey.ts
+	// src/shared/todo/hotkey.ts
 	/**
 	* 待办面板的悬停快捷键：鼠标停在宠物上时按 `D` 开关面板。
 	* 按键规则归 shared/hotkey，本模块只绑定「哪个键 + 菜单文案」。
@@ -6415,8 +6351,7 @@ var PetShared = (function(exports) {
 	function isTodoHotkey(e) {
 		return isBareKey(e, "d");
 	}
-	//#endregion
-	//#region src/shared/note/types.ts
+	// src/shared/note/types.ts
 	/** 读一个有限数字，非法回落。 */
 	function numberOr(raw, fallback) {
 		return typeof raw === "number" && Number.isFinite(raw) ? raw : fallback;
@@ -6465,8 +6400,7 @@ var PetShared = (function(exports) {
 		}
 		return out;
 	}
-	//#endregion
-	//#region src/shared/note/api.ts
+	// src/shared/note/api.ts
 	/**
 	* 笔记接口的浏览器侧封装：取清单、新建、修改、删除。
 	*
@@ -6571,8 +6505,7 @@ var PetShared = (function(exports) {
 			value: typeof result.body.removed === "number" ? result.body.removed : 0
 		};
 	}
-	//#endregion
-	//#region src/shared/note/dom.ts
+	// src/shared/note/dom.ts
 	/**
 	* 笔记面板的 DOM 叶子：只做 createElement 与 class 赋值。
 	*
@@ -6594,8 +6527,7 @@ var PetShared = (function(exports) {
 		if (text !== void 0) node.textContent = text;
 		return node;
 	}
-	//#endregion
-	//#region src/shared/note/markdown.ts
+	// src/shared/note/markdown.ts
 	/**
 	* 笔记正文的 Markdown 解析与渲染：先解析成节点树，再由节点树建 DOM。
 	*
@@ -6892,8 +6824,7 @@ var PetShared = (function(exports) {
 	function appendMarkdown(parent, blocks) {
 		for (const block of blocks) parent.appendChild(blockElement(block));
 	}
-	//#endregion
-	//#region src/shared/note/format.ts
+	// src/shared/note/format.ts
 	/**
 	* 笔记的展示格式化与清单判定：按关键字搜索、按分类筛选、归档互斥视图、展示排序、相对时间。
 	*
@@ -7015,8 +6946,7 @@ var PetShared = (function(exports) {
 	function isFiltering(query) {
 		return query.archived || query.category !== null || query.todoId !== null || query.query.trim() !== "";
 	}
-	//#endregion
-	//#region src/shared/note/toolbar.ts
+	// src/shared/note/toolbar.ts
 	/** 按钮顺序与文案：面板照这个顺序渲染，测试照这个顺序断言。 */
 	const MARKDOWN_BUTTONS = [
 		{
@@ -7218,8 +7148,7 @@ var PetShared = (function(exports) {
 			default: return safe;
 		}
 	}
-	//#endregion
-	//#region src/shared/note/render.ts
+	// src/shared/note/render.ts
 	/**
 	* 笔记面板的两屏渲染与自绘菜单：只往骨架里填内容、挂回调，不取数、不定位、不持有状态。
 	*
@@ -7558,8 +7487,7 @@ var PetShared = (function(exports) {
 		parts.menu.textContent = "";
 		menuAnchorOf.delete(parts.menu);
 	}
-	//#endregion
-	//#region src/shared/note/panel-data.ts
+	// src/shared/note/panel-data.ts
 	/**
 	* 笔记面板的动作层：新建、即时改写（置顶 / 归档 / 关联）、删除。
 	*
@@ -7651,8 +7579,7 @@ var PetShared = (function(exports) {
 			removeSelected
 		};
 	}
-	//#endregion
-	//#region src/shared/note/panel-context.ts
+	// src/shared/note/panel-context.ts
 	/**
 	* 造一份空上下文。
 	*
@@ -7700,8 +7627,7 @@ var PetShared = (function(exports) {
 	function todoTitlesOf(context) {
 		return new Map(context.todos.map((todo) => [todo.id, todo.text]));
 	}
-	//#endregion
-	//#region src/shared/note/panel-bind.ts
+	// src/shared/note/panel-bind.ts
 	/**
 	* 笔记面板的事件绑定：搜索、筛选、新建、关闭、输入落盘、点外收起与 Esc 逐级返回。
 	*
@@ -7848,8 +7774,7 @@ var PetShared = (function(exports) {
 			document.removeEventListener("keydown", onKeyDown, true);
 		};
 	}
-	//#endregion
-	//#region src/shared/note/panel-save.ts
+	// src/shared/note/panel-save.ts
 	/** 输入停顿多久后自动保存（ms）。 */
 	const AUTOSAVE_MS = 600;
 	/**
@@ -7923,8 +7848,7 @@ var PetShared = (function(exports) {
 			}
 		};
 	}
-	//#endregion
-	//#region src/shared/note/panel-menu.ts
+	// src/shared/note/panel-menu.ts
 	/** 分类名排序：按码位而不是 localeCompare，避免不同机器上的 ICU 给出不同项序。 */
 	function compareText(a, b) {
 		return a < b ? -1 : a > b ? 1 : 0;
@@ -8007,8 +7931,7 @@ var PetShared = (function(exports) {
 		}
 		return entries;
 	}
-	//#endregion
-	//#region src/shared/note/panel-views.ts
+	// src/shared/note/panel-views.ts
 	/**
 	* 笔记面板的渲染与两屏切换：取数后重画、打开某篇、回列表、编辑态、工具条与两个菜单。
 	*
@@ -8216,8 +8139,7 @@ var PetShared = (function(exports) {
 			toggleEdit
 		};
 	}
-	//#endregion
-	//#region src/shared/note/parts.ts
+	// src/shared/note/parts.ts
 	/**
 	* 笔记面板的骨架：一次性建好全部元素，交给面板逻辑持有引用。
 	*
@@ -8384,8 +8306,7 @@ var PetShared = (function(exports) {
 			tip
 		};
 	}
-	//#endregion
-	//#region src/shared/note/styles.ts
+	// src/shared/note/styles.ts
 	/**
 	* 笔记面板的样式：与待办面板同一套外壳（白底圆角气泡），内部是「列表 / 详情」两屏。
 	*
@@ -8673,8 +8594,7 @@ var PetShared = (function(exports) {
 		const overlap = (Number(size) || 0) * BUBBLE_OVERLAP_RATIO;
 		return Math.max(0, Math.ceil(panelPx - overlap));
 	}
-	//#endregion
-	//#region src/shared/note/panel.ts
+	// src/shared/note/panel.ts
 	/**
 	* 笔记面板的装配根：建骨架、接上下文、把渲染 / 动作 / 事件三层接起来，并给出句柄。
 	*
@@ -8739,8 +8659,7 @@ var PetShared = (function(exports) {
 			}
 		};
 	}
-	//#endregion
-	//#region src/shared/note/hotkey.ts
+	// src/shared/note/hotkey.ts
 	/**
 	* 笔记面板的悬停快捷键：鼠标停在宠物上时按 `N` 开关面板。
 	*
@@ -8760,8 +8679,7 @@ var PetShared = (function(exports) {
 	function isNoteHotkey(e) {
 		return isBareKey(e, "n");
 	}
-	//#endregion
-	//#region src/shared/tooltip.ts
+	// src/shared/tooltip.ts
 	/**
 	* 宠物悬浮提示：替代原生 title（它的样式、字体、延迟全由浏览器或系统决定，改不动），按光标位置显示。
 	* 本模块给 class、样式与摆位纯函数；节点构造与宽高实测留在两端各自的壳里。
@@ -8812,8 +8730,7 @@ var PetShared = (function(exports) {
 		"opacity:0;transition:opacity .12s ease;pointer-events:none;z-index:2}",
 		".pet-tooltip.is-on{opacity:1}"
 	].join("");
-	//#endregion
-	//#region src/shared/voice.ts
+	// src/shared/voice.ts
 	/**
 	* 端侧语音播报：按 `say` 叶子决定这一句要不要念，以及合成请求与播放。
 	*
@@ -9180,7 +9097,6 @@ var PetShared = (function(exports) {
 			if (token === manualSeq) onPhase?.("failed");
 		}
 	}
-	//#endregion
 	exports.ACCEL_GAIN_MAX = ACCEL_GAIN_MAX;
 	exports.ACCEL_REF = ACCEL_REF;
 	exports.ANIMATION_EXT = ANIMATION_EXT;
