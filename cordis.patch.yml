@@ -1,0 +1,11 @@
+# ============================================================================
+# 小秋的 bundle patch —— 把桌宠插件挂进 DSH 配置树
+# ============================================================================
+#
+# id 与包名一致：DSH 的 bundle 层栈按它定位行，也与产品 bundle
+# （@huaqiu/hardware-engineering）里那一行保持同名，重复挂载会表现为 id 冲突。
+# name 解析包入口 lib/index.js（宿主半侧）；package.json 的 dsh.client 同时把
+# 本包作为浏览器插件提供给页面。
+- insert:
+    - id: huaqiu-xiaoqiu
+      name: '@huaqiu/dsh-xiaoqiu'
