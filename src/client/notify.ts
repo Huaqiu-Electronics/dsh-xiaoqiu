@@ -217,7 +217,40 @@ export async function reloadNotifications(): Promise<void> {
 
 /** 一帧通知 → toast；由容器统一轮询 `/state` 发现 `sections.notify` 变化后调用。 */
 export function notifyFromFrame(frame: unknown): void {
-  toastFrame(frame as NotifyFrame);
+  const f = frame as NotifyFrame;
+  // 任务问题帧（error / approval / choice）→ 触发宠物通知动效
+  notifyPetForProblem(f);
+  toastFrame(f);
+}
+
+/** 任务问题帧 → 宠物通知动效回调。由 multi.ts 注入；未注入时静默。 */
+let petProblemNotifier: ((kind: 'error' | 'approval' | 'choice') => void) | undefined;
+
+/** 注入宠物通知动效回调（由 multi.ts 在容器挂载时调用）。 */
+export function setPetProblemNotifier(cb: (kind: 'error' | 'approval' | 'choice') => void): void {
+  petProblemNotifier = cb;
+}
+
+/** 判断帧是否属于「任务中抛出问题」的类型，并触发对应动效。 */
+function notifyPetForProblem(frame: NotifyFrame): void {
+  if (!petProblemNotifier) return;
+  // 任务出错
+  if (frame.type === 'session/event') {
+    const ev = (frame.event ?? {}) as { type?: string; data?: { reason?: { kind?: string } } };
+    if (ev.type === 'turn/end' && ev.data?.reason?.kind === 'error') {
+      petProblemNotifier('error');
+      return;
+    }
+  }
+  // 需要批准
+  if (frame.type === 'approval/requested') {
+    petProblemNotifier('approval');
+    return;
+  }
+  // 需要用户选择
+  if (frame.type === 'user/choice-requested') {
+    petProblemNotifier('choice');
+  }
 }
 
 /**

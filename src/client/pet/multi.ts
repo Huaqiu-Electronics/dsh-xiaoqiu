@@ -53,7 +53,7 @@ import { setSurface, setVoiceConfig, setVoiceNotifyEnabled } from '../../shared/
 import { runStatePoll } from './state-poll.ts';
 import { setMenuItems } from '../menu-service.ts';
 import { setStateSnapshot } from '../state-service.ts';
-import { jumpToSession, notifyFromFrame } from '../notify.ts';
+import { jumpToSession, notifyFromFrame, setPetProblemNotifier } from '../notify.ts';
 import { speakWorkStatus } from '../voice-notify.ts';
 import { STATE_FALLBACK_MS, STATE_WAIT_MS } from './timings.ts';
 
@@ -213,6 +213,19 @@ export function createPetMulti(
     const lastFocusTsRef = useRef(0);
     useEffect(() => {
       if (!ready) return;
+      // 注入任务问题通知动效回调：error/approval/choice → 所有宠物摇一下
+      setPetProblemNotifier(() => {
+        // 用现有的 animCue 机制：给所有宠物发一个统一的提示动画名
+        // 动画名约定：error → '碰撞回应-眩晕扶额'，approval → '碰撞回应-眩晕扶额'，choice → '碰撞回应-眩晕扶额'
+        // 实际动画名由配置里的 impacts 池决定，这里只发信号
+        for (const pet of pets) {
+          animCueRef.current[pet.id] = {
+            name: '碰撞回应-眩晕扶额',
+            seq: (animCueRef.current[pet.id]?.seq ?? 0) + 1,
+          };
+        }
+        setAnimCueTick((t) => t + 1);
+      });
       let alive = true;
       let baseline: Record<string, number> | null = null;
       /** 跳会话是一次性信号：判重与重放窗口都在 shared 的纯函数里（见 focus-session.ts）。 */

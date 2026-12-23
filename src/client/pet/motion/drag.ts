@@ -10,7 +10,8 @@ import { trimTrail, type DragSample } from '../../../shared/physics.ts';
 import { impactAnimReady } from '../../../shared/physics/impact.ts';
 import { pick } from '../../../shared/pickers.ts';
 import { clickScore, mountScorePopup, SCORE_MIN_SPEED, spawnScoreBurst } from '../../../shared/score-popup.ts';
-import { DRAG_THRESHOLD, SLINGSHOT_DOUBLE_MS } from '../../../shared/constants.ts';
+import { DRAG_THRESHOLD, ROUTE_PATH, SLINGSHOT_DOUBLE_MS } from '../../../shared/constants.ts';
+import { revealHost } from '../../../shared/focus.ts';
 import { createDragFollow } from './drag-follow.ts';
 import { createTouchPress } from './touch-press.ts';
 import { decideRelease } from './drag-release.ts';
@@ -456,6 +457,8 @@ export function createDrag(card: () => DragCard): Drag {
     // 防重分支负责消费 Q 弹标记。
     c.bumpSeq();
     c.playAnim(name);
+    // 点击宠物后唤起 DSH 主窗口（失败静默：网络/旧宿主无该路由都不影响点击本身）
+    void revealHost(ROUTE_PATH);
   };
 
   /**
