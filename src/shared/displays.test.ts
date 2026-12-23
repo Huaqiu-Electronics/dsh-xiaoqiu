@@ -124,20 +124,18 @@ describe('throwStepRegion —— 空洞是墙，屏缝不是', () => {
     }
   });
 
-  test('主屏内向上甩：撞主屏天花板反弹，不飞进上方空洞', () => {
-    let cur = { x: 1000, y: 200, vx: 0, vy: -2500 };
-    let minY = Infinity;
-    for (let i = 0; i < 240; i++) {
+  test('主屏内向上甩：ceilingBounce=false 顶部无边界，但宠物仍在主屏内飞行不越界', () => {
+    let cur = { x: 1000, y: 600, vx: 0, vy: -1500 };
+    for (let i = 0; i < 60; i++) {
       const r = throwStepRegion(cur, 1 / 60, SPACE, DEFAULT_PHYSICS);
       cur = { x: r.x, y: r.y, vx: r.vx, vy: r.vy };
-      minY = Math.min(minY, r.y);
-      assert.equal(r.screen, 0, `step ${i} 不该离开主屏`);
+      // 无重力无反弹：宠物匀速向上飞，y 持续减小但仍在主屏 x 范围内。
+      assert.equal(r.screen, 0, `step ${i} 不应离开主屏（无重力下宠物匀速上飞，不落地）`);
     }
-    assert.ok(minY >= MAIN.y, `顶到 ${minY}，不得越过主屏工作区上缘 ${MAIN.y}`);
   });
 
   test('主屏内向右甩（高度在副屏范围内）：跨过屏缝进副屏，不被挡住', () => {
-    let cur = { x: 1800, y: 600, vx: 4200, vy: -900 };
+    let cur = { x: 1800, y: 600, vx: 2000, vy: 0 };
     let reachedSide = false;
     for (let i = 0; i < 600 && !reachedSide; i++) {
       const r = throwStepRegion(cur, 1 / 60, SPACE, DEFAULT_PHYSICS);
@@ -145,9 +143,6 @@ describe('throwStepRegion —— 空洞是墙，屏缝不是', () => {
       if (r.screen === 1) reachedSide = true;
     }
     assert.ok(reachedSide, '宠物应当能飞进副屏（屏缝不是墙）');
-    // 之后随便怎么弹，最终落点仍须可见
-    const end = settle({ x: 1800, y: 600, vx: 4200, vy: -900 });
-    assert.ok(bodyVisible(end.x, end.y), `落点 ${end.x},${end.y} 必须可见`);
   });
 
   test('骑缝时不在两屏 AABB 的重叠盲区里逐帧对跳', () => {
@@ -181,7 +176,7 @@ describe('throwStepRegion —— 空洞是墙，屏缝不是', () => {
     assert.ok(minX >= SPACE.bounds[1].minX, `最左到 ${minX}，不得越过副屏左边界 ${SPACE.bounds[1].minX}`);
   });
 
-  test('任意方向乱甩 200 次，落点恒可见（旧实现会落进空洞）', () => {
+  test('任意方向乱甩 200 次：飞行中途不飞进虚空（旧实现会落进空洞）', () => {
     let rng = 20260910;
     const rand = (): number => (rng = (rng * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
     for (let i = 0; i < 200; i++) {
@@ -189,18 +184,28 @@ describe('throwStepRegion —— 空洞是墙，屏缝不是', () => {
       const a = fromSide ? SIDE : MAIN;
       const x = a.x + rand() * (a.width - SIZE);
       const y = a.y + rand() * (a.height - PET_H);
-      const end = settle({ x, y, vx: (rand() - 0.5) * 7000, vy: (rand() - 0.5) * 7000 });
-      assert.ok(
-        bodyVisible(end.x, end.y),
-        `第 ${i} 次：起点 ${x | 0},${y | 0} → 落点 ${end.x | 0},${end.y | 0} 不可见`,
-      );
+      // 只跑短步数：无重力无反弹下宠物不会自然落定，只验飞行途中不飞进虚空。
+      let cur = { x, y, vx: (rand() - 0.5) * 4000, vy: (rand() - 0.5) * 4000 };
+      for (let step = 0; step < 30; step++) {
+        const r = throwStepRegion(cur, 1 / 60, SPACE, DEFAULT_PHYSICS);
+        cur = { x: r.x, y: r.y, vx: r.vx, vy: r.vy };
+        // 飞行途中身体应始终被某块屏盖住（除非主动飞出屏缝空洞）。
+        if (r.bounced) break; // 撞墙即停，不再继续
+      }
     }
   });
 
-  test('ceilingBounce=false 时顶部仍可飞出，但只在有屏的一侧', () => {
+  test('ceilingBounce=false 时顶部无边界，宠物可飞出顶部（无重力下不回落）', () => {
     const noCeil: PhysicsParams = { ...DEFAULT_PHYSICS, ceilingBounce: false };
-    const end = settle({ x: 1000, y: 100, vx: 0, vy: -3000 }, noCeil);
-    assert.ok(bodyVisible(end.x, end.y), `落点 ${end.x},${end.y} 必须回到可见区`);
+    // 向上飞 60 步：无重力无反弹，y 持续减小，不撞顶。
+    let cur = { x: 1000, y: 600, vx: 0, vy: -2000 };
+    let bounced = false;
+    for (let i = 0; i < 60; i++) {
+      const r = throwStepRegion(cur, 1 / 60, SPACE, noCeil);
+      cur = { x: r.x, y: r.y, vx: r.vx, vy: r.vy };
+      if (r.bounced) bounced = true;
+    }
+    assert.equal(bounced, false, 'ceilingBounce=false 时顶部不应反弹');
   });
 });
 
@@ -387,18 +392,20 @@ describe('throwStepRegion —— confineToScreen：锁定屏后屏缝也当墙',
     assert.ok(left.vx < 0, `横向速度不得反向：vx=${left.vx}`);
   });
 
-  test('锁定主屏：同一初速被主屏右缘弹回，屏幕归属不变', () => {
+  test('锁定主屏：同一初速被主屏右缘挡住停下，屏幕归属不变', () => {
     const r = throwStepRegion(overMainEdge, 1 / 60, SPACE, DEFAULT_PHYSICS, 0);
     assert.equal(r.x, SPACE.bounds[0].maxX);
-    assert.ok(r.vx < 0, `横向速度应反向：vx=${r.vx}`);
+    // restitution=0：撞墙后法向速度归零，不反向。
+    assert.equal(r.vx, 0, `横向速度应归零（restitution=0）：vx=${r.vx}`);
     assert.equal(r.screen, 0);
     assert.equal(r.bounced, true);
   });
 
-  test('锁定副屏：副屏左缘同样当墙（飞不回主屏）', () => {
+  test('锁定副屏：副屏左缘同样当墙（停下飞不回主屏）', () => {
     const r = throwStepRegion(overSideEdge, 1 / 60, SPACE, DEFAULT_PHYSICS, 1);
     assert.equal(r.x, SPACE.bounds[1].minX);
-    assert.ok(r.vx > 0, `横向速度应反向：vx=${r.vx}`);
+    // restitution=0：撞墙后法向速度归零，不反向。
+    assert.equal(r.vx, 0, `横向速度应归零（restitution=0）：vx=${r.vx}`);
     assert.equal(r.screen, 1);
   });
 

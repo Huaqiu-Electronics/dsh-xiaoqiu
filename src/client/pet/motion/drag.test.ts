@@ -291,7 +291,7 @@ describe('createDrag —— 松手去向', () => {
     }
   });
 
-  test('快速甩动后松手：起飞而不是原地放下', () => {
+  test('快速甩动后松手：不甩抛，照样原地放下', () => {
     const frames = withFakeFrames();
     try {
       const { drag, el, calls } = harness();
@@ -303,32 +303,28 @@ describe('createDrag —— 松手去向', () => {
       frames.advance(20);
       drag.onPointerMove(pointer(el, 800, 350));
       drag.onPointerUp(pointer(el, 800, 350));
-      assert.equal(calls.places.length, 0);
-      assert.equal(calls.flights.length, 1);
-      assert.ok(calls.flights[0]!.vx > 0, `应向右飞：${calls.flights[0]!.vx}`);
+      assert.equal(calls.flights.length, 0, '当前不支持甩抛，不应起飞');
+      assert.equal(calls.places.length, 1, '快速甩动松手也应原地放下');
     } finally {
       frames.restore();
     }
   });
 
-  test('弹弓：两次按下间隔够短，按拉距反向起飞', () => {
+  test('弹弓：两次按下间隔够短，也不弹弓，松手原地放下', () => {
     const frames = withFakeFrames();
     try {
-      const { drag, el, calls, setBox } = harness();
+      const { drag, el, calls } = harness();
       drag.onPointerDown(pointer(el, 500, 350));
       drag.onPointerUp(pointer(el, 500, 350));
       frames.advance(60);
-      // 第二次按下后往左上拽：松手应往右下飞。
+      // 第二次按下后往左上拽：当前不支持弹弓，松手也不应起飞。
       drag.onPointerDown(pointer(el, 500, 350));
       frames.advance(60);
       drag.onPointerMove(pointer(el, 420, 300));
-      // 弹簧跟随只在真实 rAF 里推进，这里直接给出被拉到的位置。
-      setBox({ x: 380, y: 280 });
       frames.advance(20);
       drag.onPointerUp(pointer(el, 420, 300));
-      assert.equal(calls.flights.length, 1);
-      const flight = calls.flights[0]!;
-      assert.ok(flight.vx > 0 && flight.vy > 0, `拉向左上应往右下飞：vx=${flight.vx} vy=${flight.vy}`);
+      assert.equal(calls.flights.length, 0, '当前不支持弹弓，不应起飞');
+      assert.equal(calls.places.length, 1, '弹弓手势松手也应原地放下');
     } finally {
       frames.restore();
     }

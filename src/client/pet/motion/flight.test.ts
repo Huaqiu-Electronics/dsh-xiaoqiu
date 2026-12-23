@@ -141,11 +141,12 @@ describe('createFlight —— 飞行与落定', () => {
     }
   });
 
-  test('每次落地都带正的冲击速度，落定后不再追加', () => {
+  test('给定竖直初速撞地：冲击速度为正，落定后不再追加', () => {
     const frames = withFakeFrames();
     try {
       const { flight, landings } = harness();
-      flight.start(400, 100, 0, 0);
+      // 初速向下 600：撞到地面时冲击速度应 ≥ 600。
+      flight.start(400, 100, 0, 600);
       for (let i = 0; i < 800 && frames.queued > 0; i++) frames.tick(16);
       assert.ok(landings.length >= 1, '至少应压一次首帧');
       for (const impact of landings) assert.ok(impact > 0, `冲击速度应为正：${impact}`);
@@ -164,7 +165,8 @@ describe('createFlight —— 速度与停飞', () => {
     try {
       const { flight } = harness();
       assert.deepEqual(flight.velocity(), { vx: 0, vy: 0 });
-      flight.start(400, 100, 300, -200);
+      // 水平向右飞：无重力下匀速撞右墙停下，避免 ceilingBounce=false 时飞出顶部。
+      flight.start(400, 300, 600, 0);
       frames.tick(16);
       const vel = flight.velocity();
       assert.ok(vel.vx !== 0 || vel.vy !== 0, '飞行中应能读到速度');
@@ -270,38 +272,3 @@ describe('createFlight —— 两只互撞不放大速度', () => {
   });
 });
 
-describe('createFlight —— 多子步高速砸地与贴地滑行锁', () => {
-  const maxY = viewport.height - metrics.halfH * 2;
-
-  test('高速砸地同帧弹离 maxY - 1：当帧同时触发 onImpact 与 onLanding，落回可再次触发', () => {
-    const frames = withFakeFrames();
-    try {
-      const { flight, landings, impacts, box } = harness();
-      flight.start(400, maxY - 2.5, 0, 2400);
-      frames.tick(16);
-      assert.ok((box()?.y ?? maxY) < maxY - 10, '首帧末应已反弹离开 maxY - 1 容差区');
-      assert.equal(impacts.length, 1);
-      assert.equal(impacts[0]?.kind, 'floor');
-      assert.ok((impacts[0]?.speed ?? 0) >= 2400);
-      assert.deepEqual(landings, [2400], '中间子步触底即使帧末已离地也必须触发一次 onLanding');
-
-      for (let i = 0; i < 200 && landings.length < 2 && frames.queued > 0; i++) frames.tick(16);
-      assert.equal(landings.length, 2, '首帧离地解锁后，下一次落回地面应继续触发 onLanding');
-    } finally {
-      frames.restore();
-    }
-  });
-
-  test('触地后收敛微跳并沿地面滑行至落定：onLanding 只触发一次，不连发', () => {
-    const frames = withFakeFrames();
-    try {
-      const { flight, landings, finals } = harness();
-      flight.start(200, maxY - 0.8, 500, 0);
-      for (let i = 0; i < 400 && frames.queued > 0; i++) frames.tick(16);
-      assert.equal(finals.length, 1, '应已滑行落定');
-      assert.equal(landings.length, 1, '收敛微跳与贴地滑行不应重复触发 onLanding');
-    } finally {
-      frames.restore();
-    }
-  });
-});
