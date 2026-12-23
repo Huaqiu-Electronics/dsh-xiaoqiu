@@ -18,6 +18,9 @@ import {
   readBalance,
   readDesktopPresence,
   readEnv,
+  readFilePrompt,
+  readOpenFile,
+  postAction,
   readLock,
   readPosition,
   readSay,
@@ -27,11 +30,14 @@ import {
   resolveLeafPath,
   takeChanged,
 } from '../../shared/state.ts';
+import { absoluteFileAddress } from '../../shared/file-address.ts';
+import { filePromptBubbleText } from '../../shared/file-prompt-text.ts';
 import { fontStackOf } from '../../shared/fonts.ts';
 import type { Pet } from '../../shared/types.ts';
 import type { BalanceState } from '../../shared/balance/index.ts';
 import type {
   EnvState,
+  FilePromptCue,
   LockState,
   PetFacing,
   PetLeafName,
@@ -53,6 +59,7 @@ import { setSurface, setVoiceConfig, setVoiceNotifyEnabled } from '../../shared/
 import { runStatePoll } from './state-poll.ts';
 import { setMenuItems } from '../menu-service.ts';
 import { setStateSnapshot } from '../state-service.ts';
+import { isWorkbenchFileOpen, openInWorkbench } from '../workbench-opener.ts';
 import { jumpToSession, notifyFromFrame } from '../notify.ts';
 import { speakWorkStatus } from '../voice-notify.ts';
 import { STATE_FALLBACK_MS, STATE_WAIT_MS } from './timings.ts';
@@ -86,6 +93,13 @@ export function createPetMulti(
     // 环境结果：机器级一份，`petId` 决定哪只宠物点亮环境气泡。
     const [env, setEnv] = useState<EnvState | null>(null);
     const [envTick, setEnvTick] = useState(0);
+    // 文件确认：一次性信号，只有 petId 命中的那只宠物收到弹窗。
+    const [filePrompt, setFilePrompt] = useState<FilePromptCue | null>(null);
+    const [filePromptTick, setFilePromptTick] = useState(0);
+    // 已打开而跳过弹窗时，宿主还写了「发现 XX，点确定…」气泡。walkLeaves 遍历时
+    // sections 在前、pets 在后，filePrompt 一定先于 say 分发；这里记下待抑制的宠物与文案，
+    // say 分支据此原样丢掉那一条（跨拍也成立：ref 保留到下一拍）。
+    const suppressedBubbleRef = useRef<{ petId: string; text: string } | null>(null);
     // 上次已提示的不可用原因，自动轮询只在原因变化时再弹。
     const noticeKeyRef = useRef<string | null>(null);
     // 余额结果统一入口；存 ref 是为了让 /state effect 的依赖保持 [ready]。
@@ -255,6 +269,45 @@ export function createPetMulti(
             }
             return;
           }
+          case 'filePrompt': {
+            // 一次性的确认信号：首拉不补，页面刷新不该重放旧弹窗。
+            const hit = readFilePrompt(leaf);
+            if (hit) {
+              // 已在工作台打开的文件不再弹确认框（重复选中 / 拖拽同一文件）：
+              // 比对必须用宿主预计算的 openFilePath，而不是 filePath——.kicad_pro 实际打开的是
+              // 同名 .kicad_sch，用原始工程路径去比对 tab 永远不命中，会反复弹窗。
+              // 路径不回传，只回 id + silent:'skip'。宿主据此保留候选与 activeByPath 占位——
+              // 多网页实例时，另一个没打开该文件的实例仍显示弹窗，必须能凭同一 id 确认打开；
+              // 若这里当成「明确拒绝」焚掉候选，那边的确认就会拿到 not-found、开不出 tab。
+              if (isWorkbenchFileOpen(absoluteFileAddress(hit.openFilePath))) {
+                console.info('[dsh-pet] 文件已在工作台打开，跳过确认弹窗：' + hit.filePath);
+                void postAction(ROUTE_PATH + '/file-prompt/answer', { id: hit.id, accept: false, silent: 'skip' });
+                // 宿主 register() 还写了「发现 XX，点确定…」气泡（say 叶子，walkLeaves 里
+                // pets 在 sections 之后，必在本叶子之后分发）。记下宠物与文案让 say 分支
+                // 原样丢掉，不走 HTTP bubble/clear（那条有 surface 门禁且 200ms 后才到，会先闪一下）。
+                suppressedBubbleRef.current = {
+                  petId: hit.petId,
+                  text: filePromptBubbleText(hit.kindLabel, hit.fileName),
+                };
+                return;
+              }
+              setFilePrompt(hit);
+              setFilePromptTick((t) => t + 1);
+            }
+            return;
+          }
+          case 'openFile': {
+            // 一次性的打开指令：用户确认后宿主写好的资源地址，读到即在工作台开新 tab。
+            // 首拉不补（页面刷新不该重开旧文件）；缺 sidebarRight 时 openInWorkbench 记告警并返回 false。
+            const hit = readOpenFile(leaf);
+            if (hit) {
+              const opened = openInWorkbench(hit.address);
+              if (!opened) {
+                console.warn(`[dsh-pet] 无法在工作台打开「${hit.fileName}」：打开资源服务不可用`);
+              }
+            }
+            return;
+          }
           case 'notify':
             // 系统通知：单槽，由 host 决定保留哪一条，内部有开关与权限门。
             notifyFromFrame(leaf.data);
@@ -277,6 +330,20 @@ export function createPetMulti(
           case 'say': {
             const said = readSay(leaf);
             if (!said) return;
+            // 文件已打开而跳过弹窗时，宿主同一拍写的「发现 XX，点确定…」气泡原样丢掉。
+            // 只认文案精确匹配的一次性标记：别的宠物、别的气泡（碎碎念/工作/确认后的
+            // 「这就去打开」）都不受影响。用后即清，避免误伤后续同文案的正常提示。
+            const suppressed = suppressedBubbleRef.current;
+            if (
+              suppressed !== null &&
+              petId === suppressed.petId &&
+              said.kind === 'say' &&
+              said.text === suppressed.text
+            ) {
+              suppressedBubbleRef.current = null;
+              console.info('[dsh-pet] 文件已打开，抑制发现提示气泡：' + said.text);
+              return;
+            }
             sayRef.current[petId] = { ...said, seq: (sayRef.current[petId]?.seq ?? 0) + 1 };
             setSayTick((t) => t + 1);
             return;
@@ -391,6 +458,8 @@ export function createPetMulti(
             // 环境是机器级一份：只有 petId 对得上的那只宠物收到，其余传 undefined 不弹气泡
             env: env !== null && env.petId === p.id ? env : undefined,
             envTick,
+            filePrompt: filePrompt !== null && filePrompt.petId === p.id ? filePrompt : undefined,
+            filePromptTick,
             workStatus: workOn ? workStatus : null,
             workStatusTick: workOn ? workStatusTick : 0,
             onFocusSession: jumpToSession,

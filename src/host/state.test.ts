@@ -23,9 +23,11 @@ describe('PollStateStore —— 初始形态', () => {
       'config',
       'desktop',
       'env',
+      'filePrompt',
       'focusSession',
       'menu',
       'notify',
+      'openFile',
       'workStatus',
     ]);
     for (const leaf of Object.values(s.sections)) assert.deepEqual(leaf, { counter: 0, data: null });

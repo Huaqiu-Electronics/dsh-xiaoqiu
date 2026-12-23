@@ -18,6 +18,20 @@ const PROVIDER_ID_MAX_LENGTH = 64;
 /** 唤起协议名：只认 `scheme` 本身，不接受整条 URL——这个配置项不能变成「打开任意 URL」的开关。 */
 const REVEAL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]{0,31}$/;
 
+/** 文件监控段校验：只验形状，扩展名是否存在、addon 能否加载都是运行时的事。 */
+function fileMonitorValid(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  for (const key of ['enabled', 'promptEnabled', 'bubbleHint']) {
+    if (v[key] !== undefined && typeof v[key] !== 'boolean') return false;
+  }
+  if (v.extensions !== undefined) {
+    if (!Array.isArray(v.extensions)) return false;
+    if (!v.extensions.every((ext) => typeof ext === 'string' && ext.trim() !== '')) return false;
+  }
+  return true;
+}
+
 /** 动画名池校验：数组里每项都得是非空字符串；空数组合法（= 该功能关闭）。 */
 function animNamePoolValid(value: unknown): boolean {
   return Array.isArray(value) && value.every((name) => typeof name === 'string' && name.length > 0);
@@ -288,6 +302,9 @@ export function topFieldValid(key: string, value: unknown): boolean {
     case 'revealScheme':
       // 唤起协议名（全局，只读 main）：写协议名，不写 `dsh://open` 整条 URL
       return typeof value === 'string' && REVEAL_SCHEME_PATTERN.test(value);
+    case 'fileMonitor':
+      // 文件监控：整段替换，缺子键由消费者兜底；这里只拒收形状不对的写法
+      return fileMonitorValid(value);
     case 'chatAnimationEnabled':
       return typeof value === 'boolean';
     case 'confineToScreen':

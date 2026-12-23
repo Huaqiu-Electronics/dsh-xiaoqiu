@@ -7,7 +7,15 @@
 import type * as ReactNS from 'react';
 import type { BalanceState } from '../../../shared/balance/index.ts';
 import type { PetCollisionSlot } from '../../../shared/physics.ts';
-import type { LockState, PositionMode, SayCue, PetFacing, SleepState, EnvState } from '../../../shared/state.ts';
+import type {
+  LockState,
+  PositionMode,
+  SayCue,
+  PetFacing,
+  SleepState,
+  EnvState,
+  FilePromptCue,
+} from '../../../shared/state.ts';
 import type { MenuMoreItem } from '../../../shared/menu.ts';
 import type { WorkStatusSnapshot } from '../../../shared/work-status.ts';
 import type { RuntimePet } from '../types.ts';
@@ -30,6 +38,10 @@ export interface PetCardProps {
   env?: EnvState;
   /** 环境叶子变化次数。 */
   envTick: number;
+  /** 文件监控确认信号：只有 petId 命中的那只宠物收到。 */
+  filePrompt?: FilePromptCue;
+  /** 文件确认叶子变化次数。 */
+  filePromptTick: number;
   /** 工作状态快照。 */
   workStatus: WorkStatusSnapshot | null;
   /** 工作状态变化次数。 */

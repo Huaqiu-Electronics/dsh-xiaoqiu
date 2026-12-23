@@ -4,6 +4,7 @@ node_modules/
 # 构建产物
 lib/
 dist/
+native/file-monitor/build/
 
 # 日志
 *.log
