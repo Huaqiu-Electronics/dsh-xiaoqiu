@@ -62,6 +62,8 @@ export interface HostSetup {
   readonly thumbUserRoot: string;
   /** 软取宿主可选服务 */
   readonly optionalService: (name: string) => unknown;
+  /** 是否独立启动（standalone CLI / 桌面应用模式），而非作为 DSH 工作台插件加载 */
+  readonly standalone: boolean;
   /** 独立模式的碎碎念授权策略 */
   readonly standaloneAiPolicy: () => StandaloneWhisperPolicy | undefined;
   /** 独立模式的余额凭证；传 provider 取该服务那一栏，缺省取当前服务。DSH 宿主里是 undefined。 */
@@ -245,6 +247,19 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
   /** 推进外部写入序号并返回新值：每发生一次外部写入前进一拍，前端据此判断是否新的一次写入。 */
   const nextExternalWorkSeq = (): number => (externalWorkSeq += 1);
 
+  /**
+   * 是否独立启动（standalone CLI / 桌面应用模式），而非作为 DSH 工作台插件加载。
+   *
+   * 独立模式独有 standaloneAi / shutdownApp 两项替身服务（两者都不在 inject 里），
+   * 桌面应用模式还有 DSH_PET_APP_MODE=1；DSH 工作台加载时三者都不存在。
+   * 文件监控依赖工作台的 sidebarRight.openResource 才能打开 AD / KiCad 文件，
+   * 独立启动时没有这个能力，因此据此只在工作台加载时启用监控与确认弹窗。
+   */
+  const standalone =
+    process.env.DSH_PET_APP_MODE === '1' ||
+    optionalService('standaloneAi') !== undefined ||
+    optionalService('shutdownApp') !== undefined;
+
   return {
     userRoot,
     log,
@@ -253,6 +268,7 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
     petConfigDir,
     thumbUserRoot,
     optionalService,
+    standalone,
     standaloneAiPolicy,
     standaloneAiBalance,
     standaloneDeepseekKey,

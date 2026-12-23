@@ -199,6 +199,7 @@ Object.assign(PetSprite.prototype, {
       this.dragState.active ||
       this.menuOpen ||
       this.chatOpen ||
+      this.filePromptOpen ||
       this.todoOpen ||
       this.noteOpen ||
       this.balanceClickable() ||
@@ -254,7 +255,7 @@ Object.assign(PetSprite.prototype, {
     // 控件矩形 = 主进程允许接收点击的区域，矩形外继续穿透。可点的余额气泡悬在余量区，不登记就点不到。
     const controls = [
       ...document.querySelectorAll(
-        '.dsh-pet-menu-column, .dsh-pet-chat, .dsh-pet-todo, .dsh-pet-note, .pet-bubble.is-clickable',
+        '.dsh-pet-menu-column, .dsh-pet-chat, .dsh-pet-file-prompt, .dsh-pet-todo, .dsh-pet-note, .pet-bubble.is-clickable',
       ),
     ];
     for (const el of this.inputRegionElements) {
@@ -306,8 +307,8 @@ Object.assign(PetSprite.prototype, {
       this.setInteractive(true);
       return;
     }
-    // 右键菜单/对话弹窗/待办/笔记面板开启：整窗保持可交互，关闭后恢复命中区判定
-    if (this.menuOpen || this.chatOpen || this.todoOpen || this.noteOpen) {
+    // 右键菜单/对话弹窗/文件确认/待办/笔记面板开启：整窗保持可交互，关闭后恢复命中区判定
+    if (this.menuOpen || this.chatOpen || this.filePromptOpen || this.todoOpen || this.noteOpen) {
       this.syncInputRegions(); // 级联菜单按悬停增减面板，及时更新占用区域
       this.setInteractive(true);
       this.setTip(false); // 菜单/弹窗期间提示让位，不跟浮层抢注意力
@@ -425,8 +426,26 @@ Object.assign(PetSprite.prototype, {
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
   },
 
-  /** 松手：第一张图片直接开对话并挂成待发送图；不是图片就当没发生。 */
+  /** 松手：工程文件（AD 全套）走确认弹窗，第一张图片开对话并挂成待发送图；其余当没发生。 */
   onDropImage(e) {
+    const files = e.dataTransfer ? Array.from(e.dataTransfer.files || []) : [];
+    // 与宿主 classify.ts / 网页端同源的 isProjectFile：认 .PrjPcb/.SchDoc/.PcbDoc 等 AD 全套。
+    const project = files.find((f) => S.isProjectFile(f.name));
+    if (project) {
+      e.preventDefault();
+      e.stopPropagation();
+      // 浏览器侧 File 没有路径，只有 Electron 的 webUtils 能拿到；取不到就只报文件名，
+      // 宿主按最近一次资源管理器选中还原（同一文件通常正是刚选中的那个）。
+      const path =
+        window.petBridge && typeof window.petBridge.getPathForFile === 'function'
+          ? window.petBridge.getPathForFile(project)
+          : '';
+      console.log('[dsh-pet] 拖拽工程文件 pet=' + this.pet.id + ' name=' + project.name + ' path=' + path);
+      S.postAction(BASE + '/file-prompt/drop', { filePath: path, fileName: project.name }).then((ok) => {
+        if (!ok) console.warn('[dsh-pet] 拖拽工程没有送达宿主 pet=' + this.pet.id);
+      });
+      return;
+    }
     const file = S.firstImageFile(e.dataTransfer);
     if (!file) return;
     e.preventDefault();

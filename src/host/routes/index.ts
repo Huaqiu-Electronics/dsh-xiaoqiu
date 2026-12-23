@@ -16,6 +16,7 @@ import { handleChatRoutes } from './chat.ts';
 import { handleConfigRoutes } from './config/index.ts';
 import { handleDesktopRoutes } from './desktop.ts';
 import { handleEnvironmentRoutes } from './environment.ts';
+import { handleFilePromptRoutes } from './file-prompt.ts';
 import { handleFocusBrowserRoutes } from './focus-browser.ts';
 import { handleInteractionRoutes } from './interaction.ts';
 import { handleMenuRoutes } from './menu.ts';
@@ -44,6 +45,7 @@ const HANDLERS: readonly RouteHandler[] = [
   handleVisibilityRoutes,
   handleBalanceRoutes,
   handleEnvironmentRoutes,
+  handleFilePromptRoutes,
   handleInteractionRoutes,
   handleMotionRoutes,
   handlePlaybackRoutes,

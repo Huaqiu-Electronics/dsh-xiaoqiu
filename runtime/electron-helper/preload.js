@@ -6,7 +6,7 @@
  *
  * @module dsh-pet/runtime/electron-helper/preload
  */
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('petBridge', {
   // 宠物窗口逐帧跟随：x/y/width/height 是窗口内容区坐标（用于移动窗口），
@@ -57,6 +57,15 @@ contextBridge.exposeInMainWorld('petBridge', {
   // 协议名由渲染端给（成品配置的 main.revealScheme）；主进程按宿主形态门控，只有桌面应用宿主才真发。
   focusDshHost(scheme) {
     ipcRenderer.send('pet:focus-host', { scheme });
+  },
+  // 拖拽落到宠物上时取文件真实路径：浏览器侧的 File 没有路径，只有 Electron 的 webUtils 能拿。
+  // 老版本 Electron 没这个 API 时返回空串，渲染端退回按文件名让宿主查最近一次选中。
+  getPathForFile(file) {
+    try {
+      return webUtils && typeof webUtils.getPathForFile === 'function' ? webUtils.getPathForFile(file) : '';
+    } catch {
+      return '';
+    }
   },
   // 截一帧桌面（宠物所在那块屏）：一次性读取，不建流、不留存。
   // 返回 { mediaType, data, width, height, bytes } 或 null（取不到画面）。

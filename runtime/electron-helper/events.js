@@ -8,6 +8,12 @@
  */
 'use strict';
 
+// 工作台已打开的文件地址（absolute scope）：来自 /state 顶层 workbenchFiles，由 Web 客户端
+// 从 sidebarRight.tabsIn 上报。桌面 Helper 弹确认框前按 cue.openFilePath 同口径比对，
+// 命中则回 silent:'skip' 并抑制同拍「发现 XX」气泡（与 Web 端 multi.ts 等价）。
+let workbenchFiles = new Set();
+let suppressedBubble = null;
+
 // 工作状态联动：容器每秒轮询 /state，counter 变化才递增 tick，各宠物按 workStatusEnabled 门控。
 // 气泡驻留：thinking/working/result/waiting 常驻到状态切走，success/error 10s 自动收起，state=null 收起。
 // 动画：进行中档位循环播，终态播一遍回 idle 链；回空闲时把正在循环的那段改成「播完即停」。
@@ -364,10 +370,34 @@ function applyEnvLeaf(leaf) {
   for (const s of sprites) s.showEnvNow(state);
 }
 
+/** 文件确认叶子 → 对应宠物弹确认框。一次性信号：首拉不补，刷新桌面窗不该重放旧弹窗。 */
+function applyFilePromptLeaf(leaf) {
+  const cue = S.readFilePrompt(leaf);
+  if (!cue) return;
+  const openAddress = S.absoluteFileAddress(cue.openFilePath).toLowerCase();
+  if ([...workbenchFiles].some((file) => file.toLowerCase() === openAddress)) {
+    // 与 Web 端 multi.ts 同口径：silent:'skip' 保留候选与 activeByPath 占位，
+    // 多实例时别的窗口仍可凭同一 id 确认打开；同时抑制宿主同一拍写的发现气泡。
+    void S.postAction(BASE + '/file-prompt/answer', { id: cue.id, accept: false, silent: 'skip' });
+    suppressedBubble = { petId: cue.petId, text: S.filePromptBubbleText(cue.kindLabel, cue.fileName) };
+    return;
+  }
+  for (const s of sprites) {
+    if (s.pet.id === cue.petId) s.openFilePrompt(cue);
+  }
+}
+
 /** 说话叶子 → 对应宠物播说话动画 + 气泡。`kind: 'clear'` = 收起气泡，其余 = 弹一个气泡。 */
 function applySayLeaf(petId, leaf) {
   const said = S.readSay(leaf);
   if (!said) return;
+  // 文件已在工作台打开而跳过弹窗时，宿主同拍写的「发现 XX，点确定…」原样丢掉。
+  // 只认文案精确匹配的一次性标记，用后即清，避免误伤别的气泡。
+  const suppressed = suppressedBubble;
+  if (suppressed !== null && petId === suppressed.petId && said.kind === 'say' && said.text === suppressed.text) {
+    suppressedBubble = null;
+    return;
+  }
   for (const s of sprites) {
     if (s.pet.id !== petId) continue;
     if (said.kind === 'clear') {
@@ -473,6 +503,7 @@ async function pollStateOnce() {
       stateLongPoll && stateSince !== undefined ? { since: stateSince, timeoutMs: STATE_WAIT_MS } : undefined,
     );
     if (!s) return false;
+    if (Array.isArray(s.workbenchFiles)) workbenchFiles = new Set(s.workbenchFiles);
     // 响应带 counter = 宿主支持长轮询；不带 = 老宿主（不认识 since/timeout，会立刻返回全量），
     // 这时必须退回固定间隔轮询，否则这个循环就是忙等。
     stateLongPoll = typeof s.counter === 'number';
@@ -492,6 +523,7 @@ async function pollStateOnce() {
       if (change.leaf.data === null) continue;
       if (change.path === 'sections.balance') applyBalanceLeaf(change.leaf);
       else if (change.path === 'sections.env') applyEnvLeaf(change.leaf);
+      else if (change.path === 'sections.filePrompt') applyFilePromptLeaf(change.leaf);
       else if (change.path === 'sections.workStatus') applyWorkStatusLeaf(change.leaf);
       else if (change.path === 'sections.menu') applyMenuLeaf(change.leaf);
       else if (change.path.startsWith('pets.') && change.path.endsWith('.say')) {

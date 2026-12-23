@@ -208,9 +208,11 @@ describe('/state + /balance —— 轮询统一状态与余额动作端点', () 
       'config',
       'desktop',
       'env',
+      'filePrompt',
       'focusSession',
       'menu',
       'notify',
+      'openFile',
       'workStatus',
     ]);
     assert.equal(body.sections.balance.counter, 0, '没人写过时 counter=0（前端首拉当基线）');

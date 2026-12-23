@@ -29,6 +29,8 @@ export type SectionName =
   | 'menu'
   | 'focusSession'
   | 'env'
+  | 'filePrompt'
+  | 'openFile'
   /** 桌面显示面在线状态（`{ online: boolean }`）：桌面 Helper 一拉起就写 true、退出后写 false。
    *  网页端据此让位渲染——两端同时画就是同一块屏幕上的两只宠物，所以这条必须是推送
    *  （写叶子即唤醒挂起的长轮询），不能等网页端下一拍轮询，否则桌面窗口先出现那几百毫秒就是两只。 */
@@ -127,6 +129,12 @@ export class PollStateStore {
       // 环境快照（`POST /environment`）：地点与天气一份，`petId` 决定哪只宠物点亮环境气泡。
       // 与余额同一层：机器级事实，所有宠物读同一份。
       env: emptyLeaf(),
+      // 文件监控发现工程文件的一次性提示：带 id、petId 与仅供展示的文件名/路径；
+      // 真实打开路径只存在宿主内存候选里，客户端回答时只回 id + accept。
+      filePrompt: emptyLeaf(),
+      // 用户确认「在工作台查看」后的一次性指令：宿主按候选 id 取真实路径、构造好
+      // dsh-resource 地址写进来；网页端读到即 openResource，不自己拼地址、不回传路径。
+      openFile: emptyLeaf(),
       // 桌面显示面在线状态（见 SectionName）：桌面 Helper 拉起 / 退出时写，网页端据此让位。
       desktop: emptyLeaf(),
     };
@@ -215,6 +223,14 @@ export class PollStateStore {
   /** 当前等待者数（测试 / 观测用：验证不泄漏）。 */
   waiterCount(): number {
     return this.waiters.size;
+  }
+
+  /** 唤醒所有挂起的长轮询但不推进版本号：/state 顶层附加字段（workbenchFiles）变化时用。 */
+  notify(): void {
+    for (const waiter of [...this.waiters]) {
+      this.dropWaiter(waiter);
+      waiter.onWake();
+    }
   }
 
   /**

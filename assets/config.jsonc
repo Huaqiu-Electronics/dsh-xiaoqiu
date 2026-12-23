@@ -171,6 +171,29 @@
   // 否则唤起的会是机器上真正注册了 dsh 的那个应用。只写协议名，不要写整条 URL。
   // 不在设置页显示：不常改，需要时手改本文件或 main-config.jsonc。
   "revealScheme": "dsh",
+  // ===================== 文件监控：感知资源管理器里的工程文件选中 / 拖拽 ====================
+  // 仅 Windows 生效：原生 addon 用全局鼠标钩子 + Shell COM 读资源管理器当前目录与选中项，
+  // 150ms 轮询；选中工程文件或拖拽松手（DragEnd）都会让桌宠弹确认框，两者都点确定后
+  // 在 DSH 工作台新 tab 里渲染原理图/PCB（不拉起本机 Altium）。
+  // 整段替换：用户配置里写了 fileMonitor 就整段用自己的，缺的子键由代码兜底（见 host/file-monitor）。
+  //   enabled         总开关；关掉不会加载原生模块
+  //   extensions      扩展名白名单（大小写不敏感，带不带点都行）；默认 AD 三类 + KiCad 三类，
+  //                   必须与 shared/constants 的 PROJECT_EXTENSIONS 同源（有测试钉住，改动两侧同步）
+  //   promptEnabled   是否弹确认框；关掉只有气泡提示
+  //   bubbleHint      是否同时让宠物说一句提示
+  "fileMonitor": {
+    "enabled": true,
+    "extensions": [
+      ".pcbdoc",
+      ".schdoc",
+      ".prjpcb",
+      ".kicad_pro",
+      ".kicad_sch",
+      ".kicad_pcb"
+    ],
+    "promptEnabled": true,
+    "bubbleHint": true
+  },
   // ===================== 工作状态联动文案（条目级，与 animations/physics 同级；种类文件 pet/<名>-config.json 顶层可覆盖） =====================
   // 工作状态气泡文本（pets[].workStatusEnabled 开启时展示；仅在 events.workStatus 动画触发时弹）。
   // 结构 = 二维数组，外层索引即档位（与 events.workStatus 动画索引一一对应，勿在中间插入新档）：

@@ -17,6 +17,7 @@ export type ResultReason =
   | 'generate-error'
   | 'internal-error'
   | 'invalid-json'
+  | 'not-found'
   | 'invalid-label'
   | 'invalid-labels'
   | 'invalid-owner'
