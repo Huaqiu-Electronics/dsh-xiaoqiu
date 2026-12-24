@@ -216,6 +216,12 @@ export function createCardRuntime(rt: PetRuntime) {
     });
     entryRef.current = entry;
 
+    // 文件监控确认：一次性信号，只在 tick 变化时弹一次；cue 由容器按 petId 过滤过。
+    useEffect(() => {
+      if (props.filePrompt) entry.openFilePrompt(props.filePrompt);
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- 只按叶子变化次数触发，cue 是当拍快照
+    }, [props.filePromptTick]);
+
     // 菜单动作派发：依赖运动、拖拽、提示与对话四处入口，所以放在它们之后。
     menuActionsRef.current ??= createMenuActions({
       animations: () => cfgRef.current.animations,

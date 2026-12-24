@@ -55,7 +55,12 @@
     "assets/config.jsonc",
     "assets/logo.png",
     "assets/main-character.png",
+    "native/file-monitor/prebuilds/win32-x64",
+    "native/file-monitor/addon.cc",
+    "native/file-monitor/binding.gyp",
+    "native/file-monitor/core",
     "scripts/ensure-electron.mjs",
+    "scripts/copy-prebuild.mjs",
     "cordis.patch.yml",
     "README.md",
     "LICENSE"
@@ -63,6 +68,10 @@
   "scripts": {
     "bundle": "tsdown",
     "build:desktop-core": "node scripts/build-desktop-core.mjs",
+    "build:native": "node-gyp rebuild --directory native/file-monitor",
+    "copy:prebuild": "node scripts/copy-prebuild.mjs copy",
+    "check:prebuild": "node scripts/copy-prebuild.mjs check",
+    "rebuild:addon": "npm run build:native && npm run copy:prebuild",
     "build": "tsdown && node scripts/build-desktop-core.mjs && node scripts/gen-types.mjs",
     "watch": "tsdown --watch",
     "ensure:electron": "node scripts/ensure-electron.mjs",
@@ -75,7 +84,7 @@
     "test": "node --experimental-strip-types --import ./scripts/test-register.mjs --test \"src/**/*.test.ts\"",
     "test:scripts": "node --test scripts/tests/autostart.test.mjs scripts/tests/flight-broadcast.test.mjs scripts/tests/linux-activate.test.mjs scripts/tests/packaged-dpi-probe-entry.test.mjs scripts/tests/range.test.mjs scripts/tests/user-data.test.mjs scripts/tests/x11-pointer.test.mjs scripts/tests/x11-taskbar.test.mjs",
     "types": "node scripts/gen-types.mjs",
-    "prepack": "pnpm build"
+    "prepack": "pnpm build && pnpm check:prebuild"
   },
   "dependencies": {
     "@andresaya/edge-tts": "^1.9.1",
@@ -112,6 +121,7 @@
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
     "js-yaml": "^5.4.2",
+    "node-gyp": "^11.0.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "rolldown": "^1.2.14",

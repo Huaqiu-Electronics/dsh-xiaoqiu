@@ -10,6 +10,7 @@ import type { ChatMemoryMessage } from '../chat.ts';
 import type { BalanceCatalog } from '../balance/types.ts';
 import type { MemoryCatalog } from '../chat-memory-provider.ts';
 import type { ConfigPaths } from '../config.ts';
+import type { FileMonitorBridge } from '../file-monitor/index.ts';
 import type { DesktopPresenceStore } from '../desktop-presence.ts';
 import type { EnvironmentFacts } from '../environment.ts';
 import type { RouteResult } from '../http.ts';
@@ -28,6 +29,7 @@ import type { TodoStore } from '../todo/store.ts';
 import type { HearService } from '../voice/hear.ts';
 import type { VoiceService } from '../voice/speak.ts';
 import type { WorkStatusStore } from '../work-status.ts';
+import type { WorkbenchFilesStore } from '../workbench-files.ts';
 
 /** 一次路由调用的输入：URL 已解析，`rest` 是去掉前缀并解码后的路径。 */
 export interface RouteInput {
@@ -79,8 +81,13 @@ export interface PetRouteDeps {
   readonly menuRegistry: MenuRegistry;
   /** 轮询快照（前端 1s 轮询的唯一数据源）。 */
   readonly state: PollStateStore;
+  /** 工作台当前已打开的文件地址（Web 客户端上报，桌面 Helper 据它跳过重复弹窗）。 */
+  readonly workbenchFiles: WorkbenchFilesStore;
   /** 页面可见性闸门：由 `POST /page-visible` 写入，周期拍读取；只作用于 `display=web`。 */
   readonly pageVisibility: PageVisibilityStore;
+  /** 文件监控确认：只收 id 与 accept，真实路径由宿主内存候选按 id 取；
+   *  drop 是拖拽入口，允许带完整路径（桌面端）或文件名（网页端按最近选中还原）。 */
+  readonly filePrompt: Pick<FileMonitorBridge, 'answer' | 'drop'>;
   /** 待办清单（单个 JSON 文件，读改写串行）。 */
   readonly todos: TodoStore;
   /** 笔记清单（单个 JSON 文件，读改写串行）。 */

@@ -6,7 +6,7 @@
  */
 import { isChatHotkey, isTypingTarget } from '../../../shared/chat/hotkey.ts';
 import { firstImageFromClipboard } from '../../../shared/chat/image-pick.ts';
-import { claimFileDragEnter, claimFileDragOver, claimFileDrop } from '../../file-drop.ts';
+import { claimFileDragEnter, claimFileDragOver, claimFileDrop, findDroppedProject } from '../../file-drop.ts';
 
 /** 注册来源。 */
 export interface OpenChatInput {
@@ -16,6 +16,8 @@ export interface OpenChatInput {
   readonly isHovered: () => boolean;
   /** 打开对话；带图时直接进入待发送状态。 */
   readonly openChat: (image?: File) => void;
+  /** 拖入工程文件（AD 全套）：交给宿主弹确认框，不走对话配图。 */
+  readonly onProjectDrop?: (file: File) => void;
 }
 
 /**
@@ -25,7 +27,7 @@ export interface OpenChatInput {
  * @returns 解绑函数，交给调用方的 effect 清理。
  */
 export function bindOpenChat(input: OpenChatInput): () => void {
-  const { stage, isHovered, openChat } = input;
+  const { stage, isHovered, openChat, onProjectDrop } = input;
   const onKeyDown = (e: KeyboardEvent): void => {
     if (!isHovered() || !isChatHotkey(e)) return;
     e.preventDefault();
@@ -44,8 +46,13 @@ export function bindOpenChat(input: OpenChatInput): () => void {
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
   };
   const onDrop = (e: DragEvent): void => {
-    const file = claimFileDrop(e);
-    if (file !== undefined) openChat(file);
+    const image = claimFileDrop(e); // 先认领：拦默认导航与宿主遮罩，工程文件也走这条
+    const project = findDroppedProject(e);
+    if (project !== undefined) {
+      onProjectDrop?.(project);
+      return;
+    }
+    if (image !== undefined) openChat(image);
   };
   document.addEventListener('keydown', onKeyDown, true);
   document.addEventListener('paste', onPaste, true);

@@ -19,6 +19,9 @@ import { registerPetChatTab, openPetChatTab } from './chat/register.ts';
 import { PET_CHAT_COMMAND_ID, registerPetChatShortcut } from './chat/shortcut.ts';
 import { dicts as chatDicts, NS as CHAT_NS } from './chat/locales/index.ts';
 import { registerPetCardShortcuts } from './pet/card/shortcut.ts';
+import { setWorkbenchOpener, setWorkbenchOpenChecker } from './workbench-opener.ts';
+import { fromSessionFileAddress, toSessionFileAddress } from '../shared/file-address.ts';
+import { ROUTE_PATH } from '../shared/constants.ts';
 import type * as ReactNS from 'react';
 import type * as PrimitivesNS from '@deepseek-ai/dsh-client-ui-primitives';
 
@@ -209,6 +212,117 @@ export function makeFactory(): (require: (mod: string) => any) => any {
           card.dispose();
         };
       }, 'dsh-pet: shortcuts');
+
+      // 工作台打开资源（文件监控确认后开 tab 渲染 AD）：可选能力，惰性探测不阻断加载。
+      // sidebarRight 是 DSH 右侧栏服务，openResource 操作当前 on-screen session。
+      // 缺服务时 opener 保持 undefined，openInWorkbench 安全返回 false。
+      ctx.effect(() => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- DSH 注入服务无静态类型
+        const sidebarRight = (ctx as any).get?.('sidebarRight');
+        if (sidebarRight === undefined || typeof sidebarRight.openResource !== 'function') {
+          console.warn('[dsh-pet] 工作台打开资源不可用：sidebarRight 服务缺失（文件监控确认后无法开 tab）');
+          return () => {};
+        }
+        // 工作台已打开地址上报：桌面 Helper 是独立进程，读不到浏览器里的 sidebarRight.tabsIn。
+        // 这里把真实 tab 的 file contentId 反解成 absolute scope 地址同步给宿主，
+        // Helper 与 Web 端 multi.ts 因此共用同一份真实 tab 做「已打开」判定。
+        const clientId = `wb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+        const reportOpenFiles = (): void => {
+          const sessionId = sidebarRight.mounted?.getSnapshot?.();
+          const addresses: string[] = [];
+          if (typeof sessionId === 'string' && sessionId !== '' && typeof sidebarRight.tabsIn === 'function') {
+            try {
+              const tabs = sidebarRight.tabsIn(sessionId) as readonly { contentId?: string }[] | undefined;
+              if (Array.isArray(tabs)) {
+                for (const tab of tabs) {
+                  const address =
+                    typeof tab?.contentId === 'string' ? fromSessionFileAddress(tab.contentId, sessionId) : undefined;
+                  if (address !== undefined) addresses.push(address);
+                }
+              }
+            } catch {
+              /* 这一拍读不到 tab 就跳过，保留上次真实列表（不确定就弹窗，不误吞候选） */
+              return;
+            }
+          }
+          void fetch(ROUTE_PATH + '/workbench-files', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ clientId, addresses }),
+          }).catch(() => {});
+        };
+        reportOpenFiles();
+        const reportTimer = setInterval(reportOpenFiles, 3000);
+        // openResource 之后 React 提交新 tab 有一帧延迟，立即同步读可能还是旧列表；
+        // 补一拍延迟上报，确保宿主/Helper 尽快拿到刚打开的 tab（关 tab 后同样能及时移除）。
+        const deferredReports = new Set<ReturnType<typeof setTimeout>>();
+        const reportOpenFilesSoon = (): void => {
+          const t = setTimeout(() => {
+            deferredReports.delete(t);
+            reportOpenFiles();
+          }, 300);
+          deferredReports.add(t);
+        };
+        setWorkbenchOpener((address: string) => {
+          // host 写进来的是 absolute scope，但工作台的 text tab canOpen 只认 session scope
+          // （见 harness ui-sidebar-documentpreview/definition.ts）。这里取当前 on-screen
+          // session 把地址转成 session scope，再交给 openResource；没有 session 就放弃。
+          const sessionId = sidebarRight.mounted?.getSnapshot?.();
+          if (typeof sessionId !== 'string' || sessionId === '') {
+            console.warn('[dsh-pet] 工作台没有 on-screen session，无法打开资源：' + address);
+            return false;
+          }
+          const sessionAddress = toSessionFileAddress(address, sessionId);
+          if (sessionAddress === undefined) {
+            console.warn('[dsh-pet] 资源地址不是 absolute scope，无法转换：' + address);
+            return false;
+          }
+          try {
+            sidebarRight.openResource(sessionAddress);
+            console.info('[dsh-pet] 已在工作台打开：' + sessionAddress);
+            reportOpenFiles();
+            reportOpenFilesSoon();
+            return true;
+          } catch (error) {
+            console.error('[dsh-pet] 工作台打开资源失败：', error);
+            throw error;
+          }
+        });
+        // 已打开判定：查工作台真实 tab。contentId 就是 openResource 传进去的 session scope
+        // 地址（见 harness ui-sidebar-right/tab-registry.ts 的 claim），与上面转换结果同口径。
+        // tabsIn 是 SidebarRightController 的公开方法但不在 ISidebarRight 接口里，属于可选
+        // 能力：缺失 / 抛错时返回 undefined，workbench-opener 按「未打开」处理（宁可弹窗，
+        // 也不误吞候选导致用户点确认时开不出新 tab）。
+        setWorkbenchOpenChecker((address: string) => {
+          if (typeof sidebarRight.tabsIn !== 'function') return undefined;
+          const sessionId = sidebarRight.mounted?.getSnapshot?.();
+          if (typeof sessionId !== 'string' || sessionId === '') return undefined;
+          const sessionAddress = toSessionFileAddress(address, sessionId);
+          if (sessionAddress === undefined) return undefined;
+          try {
+            const tabs = sidebarRight.tabsIn(sessionId) as readonly { contentId?: string }[] | undefined;
+            if (!Array.isArray(tabs)) return undefined;
+            return tabs.some(
+              (tab) => typeof tab?.contentId === 'string' && tab.contentId.toLowerCase() === sessionAddress.toLowerCase(),
+            );
+          } catch (error) {
+            console.warn('[dsh-pet] 读取工作台已打开 tab 失败：', error);
+            return undefined;
+          }
+        });
+        return () => {
+          clearInterval(reportTimer);
+          for (const t of deferredReports) clearTimeout(t);
+          deferredReports.clear();
+          void fetch(ROUTE_PATH + '/workbench-files', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ clientId, remove: true }),
+          }).catch(() => {});
+          setWorkbenchOpener(undefined);
+          setWorkbenchOpenChecker(undefined);
+        };
+      }, 'dsh-pet: workbench opener');
 
       // 右侧栏「桌宠对话」：可选能力，服务缺失时只告警，不影响其它部位。
       // 确认弹窗用平台原语（primitives 缺失时面板内部退化为内联确认条）。

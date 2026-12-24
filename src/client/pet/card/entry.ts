@@ -13,6 +13,7 @@ import {
   type EncodedImage,
 } from '../../../shared/chat/index.ts';
 import { captureDisplayFrame } from '../../../shared/chat/capture.ts';
+import { mountFilePrompt, type FilePromptMount } from '../../../shared/file-prompt/index.ts';
 import { SLEEP_HOTKEY_HINT, isSleepHotkey } from '../../../shared/sleep-hotkey.ts';
 import { TODO_HOTKEY_HINT, isTodoHotkey } from '../../../shared/todo/hotkey.ts';
 import { NOTE_HOTKEY_HINT, isNoteHotkey } from '../../../shared/note/hotkey.ts';
@@ -27,7 +28,8 @@ import {
   type MenuNode,
 } from '../../../shared/menu.ts';
 import { ROUTE_PATH } from '../../../shared/constants.ts';
-import { fetchBalanceProviders } from '../../../shared/state.ts';
+import { fetchBalanceProviders, postAction } from '../../../shared/state.ts';
+import type { FilePromptCue } from '../../../shared/state.ts';
 import { TOOLTIP_GAP_RATIO, tooltipPlacement } from '../../../shared/tooltip.ts';
 import type { MenuMoreItem } from '../../../shared/menu.ts';
 import type { CardLive } from './live.ts';
@@ -84,6 +86,8 @@ export interface CardEntry {
   handleContextMenu: (e: ReactNS.MouseEvent<HTMLDivElement>) => void;
   /** 打开对话弹窗：菜单里「对话」那一项走这里；带图时直接进入待发送状态（拖拽用）。 */
   openChat: (image?: File) => void;
+  /** 文件监控确认弹窗：由 sections.filePrompt 叶子触发。 */
+  openFilePrompt: (cue: FilePromptCue) => void;
   /** 打开待办面板（右键菜单入口）。 */
   openTodo: () => void;
   /** 打开笔记面板（右键菜单入口）。 */
@@ -121,6 +125,7 @@ export function createCardEntry(rt: CardEntryRuntime) {
     // 右键菜单与对话弹窗当前的句柄，卸载或重开前清理。对话弹窗还要按住说话遥控开录/收尾。
     const menuRef = useRef<{ close: () => void } | null>(null);
     const chatRef = useRef<ChatDialogMount | null>(null);
+    const filePromptRef = useRef<FilePromptMount | null>(null);
     // 打开菜单前要拉一次余额服务商目录：这期间再按右键不叠开第二个菜单。
     let menuOpening = false;
 
@@ -152,6 +157,10 @@ export function createCardEntry(rt: CardEntryRuntime) {
           chatRef.current.close();
           chatRef.current = null;
         }
+        if (filePromptRef.current) {
+          filePromptRef.current.close();
+          filePromptRef.current = null;
+        }
       },
       [],
     );
@@ -176,6 +185,21 @@ export function createCardEntry(rt: CardEntryRuntime) {
         },
         onClose: () => {
           chatRef.current = null;
+        },
+      });
+    };
+
+    /** 文件监控确认弹窗：贴在命中区右上角，与对话弹窗同一套夹取口径。 */
+    const openFilePrompt = (cue: FilePromptCue): void => {
+      if (filePromptRef.current) filePromptRef.current.close();
+      const hitRect = stage()?.querySelector('.dsh-pet-hit')?.getBoundingClientRect();
+      filePromptRef.current = mountFilePrompt({
+        cue,
+        x: hitRect ? hitRect.right + 6 : window.innerWidth - 300,
+        y: hitRect ? hitRect.top + 6 : 8,
+        clamp: { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight },
+        onClose: () => {
+          filePromptRef.current = null;
         },
       });
     };
@@ -303,6 +327,13 @@ export function createCardEntry(rt: CardEntryRuntime) {
         stage: stageGetterRef.current(),
         isHovered: () => hoverRef.current,
         openChat: (image) => (image === undefined ? openChatRef.current() : openChatWithImageRef.current(image)),
+        onProjectDrop: (file) => {
+          // 浏览器拿不到拖入文件的完整路径：带上文件名，宿主按最近一次资源管理器选中还原。
+          void postAction(ROUTE_PATH + '/file-prompt/drop', {
+            filePath: (file as File & { path?: string }).path ?? '',
+            fileName: file.name,
+          });
+        },
       });
       // 按住 M：按下开录、松手收尾。状态机自己管自动重复与松开，这里只管把事件送进去。
       const hearHold = createHearHold({
@@ -429,6 +460,7 @@ export function createCardEntry(rt: CardEntryRuntime) {
         card.actions.setTipOn(false);
       },
       openChat,
+      openFilePrompt,
       openNote,
       openTodo,
       placeTip,

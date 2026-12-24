@@ -352,6 +352,36 @@ Object.assign(PetSprite.prototype, {
     this.setInteractive(true);
   },
 
+  // 文件监控确认弹窗：由 sections.filePrompt 叶子触发，位置与穿透口径同对话弹窗。
+  openFilePrompt(cue) {
+    if (this.filePromptMount) {
+      this.filePromptMount.close();
+      this.filePromptMount = null;
+    }
+    const m = S.mountFilePrompt({
+      cue,
+      baseUrl: BASE + '/file-prompt/answer',
+      getAnchor: () => {
+        const hit = this.hit.getBoundingClientRect();
+        return { x: Math.max(4, hit.right + 6), y: Math.max(4, hit.top + 6) };
+      },
+      clamp: () => this.visibleClampRect(),
+      onPlace: () => this.syncInputRegions(),
+      onClose: () => {
+        this.filePromptMount = null;
+        this.filePromptOpen = false;
+        window.__dshPetDebug.filePromptOpen = false;
+        this.syncInputBusy();
+        if (!this.menuOpen && !this.chatOpen) this.setInteractive(false);
+      },
+    });
+    this.filePromptMount = m;
+    this.filePromptOpen = true;
+    window.__dshPetDebug.filePromptOpen = true;
+    this.syncInputBusy();
+    this.setInteractive(true);
+  },
+
   // 快捷键「按住 M 说话」的两端：按下时若没有弹窗就先开一个，再让它开录；松开只收尾、不关窗，
   // 识别结果落进输入框等用户确认（不自动发送）。
   startHearChat() {

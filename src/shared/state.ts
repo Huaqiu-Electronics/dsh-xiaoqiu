@@ -135,7 +135,9 @@ export type SectionLeafName =
   | 'notify'
   | 'menu'
   | 'focusSession'
-  | 'env';
+  | 'env'
+  | 'filePrompt'
+  | 'openFile';
 
 /** `pets.<id>.<名>` 里会被消费端分发的那几个叶子。 */
 export type PetLeafName = 'say' | 'anim' | 'position' | 'throw' | 'lock' | 'sleep';
@@ -153,6 +155,8 @@ const SECTION_LEAF_NAMES = [
   'menu',
   'focusSession',
   'env',
+  'filePrompt',
+  'openFile',
 ] as const;
 
 /** 宠物叶子名的全集；新增宠物叶子时与 {@link PetLeafName} 一起改。 */
@@ -336,6 +340,69 @@ function envWeatherOf(value: unknown): EnvWeather | undefined {
     return undefined;
   }
   return { city, summary, temperatureC, apparentC, humidityPercent, windKph, code, observedAt };
+}
+
+/** `sections.filePrompt` 的一次性提示：发现可打开工程文件，问用户要不要打开。
+ *  filePath 只用于展示；回答问题只回 id + accept，真实路径由宿主按 id 取，绝不信任客户端。
+ *  openFilePath 是宿主预计算的「实际会打开的路径」（KiCad 工程已转成同名根图），
+ *  客户端去重必须用它比对 tab，不能用 filePath——否则 .kicad_pro 对不上 .kicad_sch 的 tab。 */
+export interface FilePromptCue {
+  readonly id: string;
+  readonly petId: string;
+  readonly kind: string;
+  readonly kindLabel: string;
+  readonly fileName: string;
+  readonly filePath: string;
+  readonly openFilePath: string;
+  readonly ts: number;
+}
+
+/** 类型收窄：文件提示叶子 → FilePromptCue（形状非法 → null，消费端跳过这一拍）。 */
+export function readFilePrompt(leaf: StateLeaf): FilePromptCue | null {
+  if (!leaf.data || typeof leaf.data !== 'object') return null;
+  const d = leaf.data as Record<string, unknown>;
+  for (const key of ['id', 'petId', 'kind', 'kindLabel', 'fileName', 'filePath', 'openFilePath'] as const) {
+    if (typeof d[key] !== 'string' || d[key] === '') return null;
+  }
+  if (typeof d.ts !== 'number' || !Number.isFinite(d.ts)) return null;
+  return {
+    id: d.id as string,
+    petId: d.petId as string,
+    kind: d.kind as string,
+    kindLabel: d.kindLabel as string,
+    fileName: d.fileName as string,
+    filePath: d.filePath as string,
+    openFilePath: d.openFilePath as string,
+    ts: d.ts,
+  };
+}
+
+/** `sections.openFile` 的一次性指令：用户确认在工作台查看后，宿主构造好的资源地址。
+ *  address 由宿主拼好（dsh-resource://file/absolute/...），客户端只透传给 sidebarRight.openResource，
+ *  不自己拼地址、不回传路径——页面被篡改也只能打开宿主发来的那个文件。 */
+export interface OpenFileCue {
+  readonly id: string;
+  readonly address: string;
+  readonly fileName: string;
+  readonly ts: number;
+}
+
+/** 类型收窄：打开资源叶子 → OpenFileCue（形状非法 → null，消费端跳过这一拍）。 */
+export function readOpenFile(leaf: StateLeaf): OpenFileCue | null {
+  if (!leaf.data || typeof leaf.data !== 'object') return null;
+  const d = leaf.data as Record<string, unknown>;
+  for (const key of ['id', 'address', 'fileName'] as const) {
+    if (typeof d[key] !== 'string' || d[key] === '') return null;
+  }
+  // 只认 absolute scope 的 file 地址：挡住脏数据把任意 scheme 交给 openResource。
+  if (!(d.address as string).startsWith('dsh-resource://file/absolute/')) return null;
+  if (typeof d.ts !== 'number' || !Number.isFinite(d.ts)) return null;
+  return {
+    id: d.id as string,
+    address: d.address as string,
+    fileName: d.fileName as string,
+    ts: d.ts,
+  };
 }
 
 /** 朝向：left = 素材原样，right = 镜像（渲染端贴 scaleX(-1)）。

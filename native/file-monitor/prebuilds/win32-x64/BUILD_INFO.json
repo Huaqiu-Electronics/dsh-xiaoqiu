@@ -1,0 +1,22 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "napiVersion": 8,
+  "sourceFingerprint": "99cf651ac15f6859c60f026ec36e43c1406bed43e22627c6e72eafb025400df8",
+  "sourceFiles": [
+    "addon.cc",
+    "binding.gyp",
+    "core/monitor_core.cpp",
+    "core/monitor_core.h",
+    "core/monitor_types.cpp",
+    "core/monitor_types.h",
+    "core/mouse_hook.cpp",
+    "core/mouse_hook.h",
+    "core/shell_probe.cpp",
+    "core/shell_probe.h",
+    "core/uia_probe.cpp",
+    "core/uia_probe.h"
+  ],
+  "binarySha256": "2291126ff5df69d523adf26cdecc56ad0c26133f4e75030160eb94593a9c99e9",
+  "builtAt": "2026-12-23T03:10:18.899Z"
+}

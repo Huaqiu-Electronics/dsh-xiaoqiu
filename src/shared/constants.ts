@@ -71,6 +71,19 @@ export const ROUTE_PATH = routePathOf(typeof document === 'undefined' ? undefine
  */
 export const PET_ALPHA_FIX_ENABLED = false;
 
+/* * 可打开工程文件扩展名（小写带点）：AD 的 PCB / 原理图 / 工程，
+ *  以及 KiCad 的 PCB / 原理图 / 工程。
+ *  与宿主 classify.ts 的分类白名单同源；两端拖拽入口据此认领文件，别再各写一份。
+ *  库文件（.schlib/.pcblib/.intlib）与输出任务（.outjob）在工作台没有对应 renderer，
+ *  当前统一走 DSH 内查看，故暂不纳入白名单。 */
+export const PROJECT_EXTENSIONS = ['.pcbdoc', '.schdoc', '.prjpcb', '.kicad_pro', '.kicad_sch', '.kicad_pcb'] as const;
+
+/** 文件名/路径是否是可打开的工程文件（按扩展名，大小写不敏感）。 */
+export function isProjectFile(name: string): boolean {
+  const lower = name.toLowerCase();
+  return PROJECT_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}
+
 /** 播放动画扩展名（集中开关）：默认 .webm（VP9-alpha）两端可直接透明播放；
  *  macOS 的 Safari/WKWebView 不认 webm alpha（渲染黑底），需改为 .mov（HEVC-with-Alpha）——
  *  素材从仓库 Release 的 assets-mov tag 取，放进 main-animation/mov/ 后重新构建；

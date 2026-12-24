@@ -77,6 +77,19 @@ var PetShared = (function(exports) {
 	* 没差别，所以默认关闭。
 	*/
 	const PET_ALPHA_FIX_ENABLED = false;
+	const PROJECT_EXTENSIONS = [
+		".pcbdoc",
+		".schdoc",
+		".prjpcb",
+		".kicad_pro",
+		".kicad_sch",
+		".kicad_pcb"
+	];
+	/** 文件名/路径是否是可打开的工程文件（按扩展名，大小写不敏感）。 */
+	function isProjectFile(name) {
+		const lower = name.toLowerCase();
+		return PROJECT_EXTENSIONS.some((ext) => lower.endsWith(ext));
+	}
 	/** 播放动画扩展名（集中开关）：默认 .webm（VP9-alpha）两端可直接透明播放；
 	*  macOS 的 Safari/WKWebView 不认 webm alpha（渲染黑底），需改为 .mov（HEVC-with-Alpha）——
 	*  素材从仓库 Release 的 assets-mov tag 取，放进 main-animation/mov/ 后重新构建；
@@ -3283,7 +3296,7 @@ var PetShared = (function(exports) {
 	* @module dsh-pet/src/shared/chat/dialog
 	*/
 	/** 点弹窗外或按 Esc 关闭；返回解绑函数。 */
-	function bindDismiss(root, isClosed, onDismiss) {
+	function bindDismiss$1(root, isClosed, onDismiss) {
 		const onPointerDown = (e) => {
 			if (isClosed() || root.contains(e.target)) return;
 			onDismiss();
@@ -3396,7 +3409,7 @@ var PetShared = (function(exports) {
 			root.remove();
 			if (onClose) onClose();
 		};
-		unbindDismiss = bindDismiss(root, () => closed, close);
+		unbindDismiss = bindDismiss$1(root, () => closed, close);
 		bindSend({
 			input,
 			err,
@@ -3528,6 +3541,678 @@ var PetShared = (function(exports) {
 	*/
 	function isCaptureHotkey(e) {
 		return isBareKey(e, "s");
+	}
+	// src/shared/state.ts
+	/**
+	* 轮询状态（/state）的客户端侧纯逻辑：拉取、叶子拍平、与基线比对。
+	* 不负责写状态——动作端点只回执，数据只有一个出口；路径只按已知前后缀解析成落点
+	* （见 resolveLeafPath），绝不按点号切分，因为宠物 id 允许含点号。
+	* 两端共用同一份；首拉只记基线不渲染，否则刷新页面会把旧气泡重放一遍。
+	* @module dsh-pet/src/shared/state
+	*/
+	/** 叶子规范化：形状不对（非对象或 counter 非数字）→ null，不让脏数据进渲染层。 */
+	function normLeaf(value) {
+		if (!value || typeof value !== "object") return null;
+		const leaf = value;
+		if (typeof leaf.counter !== "number" || !Number.isFinite(leaf.counter)) return null;
+		return {
+			counter: leaf.counter,
+			data: leaf.data ?? null
+		};
+	}
+	/** 拉一次 /state；失败、HTTP 非 2xx 或形状不对都返回 null（轮询侧静默重试）。
+	*  wait 传了就带 ?since=&timeout= 走长轮询：宿主在版本没变时挂起，直到任意叶子被写过或超时；
+	*  不传则立刻返回全量。 */
+	async function fetchState(baseUrl = ROUTE_PATH + "/state", wait) {
+		try {
+			const url = wait ? `${baseUrl}?since=${wait.since}&timeout=${wait.timeoutMs}` : baseUrl;
+			const res = await fetch(url, { cache: "no-store" });
+			if (!res.ok) return null;
+			const raw = await res.json().catch(() => null);
+			if (!raw || typeof raw !== "object" || raw.ok === false) return null;
+			const sections = {};
+			const rawSections = raw.sections && typeof raw.sections === "object" ? raw.sections : {};
+			for (const [name, value] of Object.entries(rawSections)) {
+				const leaf = normLeaf(value);
+				if (leaf) sections[name] = leaf;
+			}
+			const pets = {};
+			const rawPets = raw.pets && typeof raw.pets === "object" ? raw.pets : {};
+			for (const [petId, entry] of Object.entries(rawPets)) {
+				if (!entry || typeof entry !== "object") continue;
+				const leaves = {};
+				for (const [name, value] of Object.entries(entry)) {
+					const leaf = normLeaf(value);
+					if (leaf) leaves[name] = leaf;
+				}
+				pets[petId] = leaves;
+			}
+			return {
+				counter: typeof raw.counter === "number" && Number.isFinite(raw.counter) ? raw.counter : void 0,
+				sections,
+				pets
+			};
+		} catch {
+			return null;
+		}
+	}
+	/** 遍历 S 的所有叶子（sections 在前、pets 在后）。 */
+	function* walkLeaves(s) {
+		for (const [name, leaf] of Object.entries(s.sections ?? {})) yield ["sections." + name, leaf];
+		for (const [petId, leaves] of Object.entries(s.pets ?? {})) for (const [name, leaf] of Object.entries(leaves ?? {})) yield ["pets." + petId + "." + name, leaf];
+	}
+	/** S → { 叶子路径: counter }，首拉基线用；新增的 section 或宠物自动纳入。 */
+	function flattenCounters(s) {
+		const out = {};
+		for (const [path, leaf] of walkLeaves(s)) out[path] = leaf.counter;
+		return out;
+	}
+	/** 与基线比对并就地推进基线，返回本次变化的叶子。
+	*  首拉不要调它（用 flattenCounters 记基线），否则页面刷新会把旧数据重放一遍。 */
+	function takeChanged(s, baseline) {
+		const out = [];
+		for (const [path, leaf] of walkLeaves(s)) {
+			if (baseline[path] === leaf.counter) continue;
+			baseline[path] = leaf.counter;
+			out.push({
+				path,
+				leaf
+			});
+		}
+		return out;
+	}
+	/**
+	* `sections.desktop` → 桌面显示面是否在线（网页端据此让位渲染）。
+	*
+	* 只认 `data.online === true`：叶子没写过（data 为 null）或形状不对一律按离线处理，
+	* 网页端照常显示——桌面端没起时不该因为一个缺失的叶子而让页面空着。
+	*/
+	function readDesktopPresence(leaf) {
+		const data = leaf?.data;
+		if (!data || typeof data !== "object") return false;
+		return data.online === true;
+	}
+	/** 分段叶子名的全集；新增 section 叶子时与 {@link SectionLeafName} 一起改。 */
+	const SECTION_LEAF_NAMES = [
+		"config",
+		"balance",
+		"workStatus",
+		"notify",
+		"menu",
+		"focusSession",
+		"env",
+		"filePrompt",
+		"openFile"
+	];
+	/** 宠物叶子名的全集；新增宠物叶子时与 {@link PetLeafName} 一起改。 */
+	const PET_LEAF_NAMES = [
+		"say",
+		"anim",
+		"position",
+		"throw",
+		"lock",
+		"sleep"
+	];
+	/** 把字符串收窄成分段叶子名。 */
+	function isSectionLeafName(name) {
+		return SECTION_LEAF_NAMES.includes(name);
+	}
+	/** 把字符串收窄成宠物叶子名。 */
+	function isPetLeafName(name) {
+		return PET_LEAF_NAMES.includes(name);
+	}
+	/**
+	* 把叶子路径解析成落点；不认识的（含空宠物 id、空叶子名）→ null，消费端跳过这一拍。
+	*
+	* 宠物 id 允许含点号，所以只按**最后一个**点切叶子名，绝不 `split('.')`：`pets.a.b.say` 的宠物是
+	* `a.b`。规则在这里而不是在分发处，是为了能脱离 React 断言——两端共用同一份口径。
+	*/
+	function resolveLeafPath(path) {
+		if (path.startsWith("sections.")) {
+			const name = path.slice(9);
+			return isSectionLeafName(name) ? {
+				where: "section",
+				name
+			} : null;
+		}
+		if (!path.startsWith("pets.")) return null;
+		const rest = path.slice(5);
+		const dot = rest.lastIndexOf(".");
+		if (dot <= 0) return null;
+		const name = rest.slice(dot + 1);
+		return isPetLeafName(name) ? {
+			where: "pet",
+			name,
+			petId: rest.slice(0, dot)
+		} : null;
+	}
+	/** 类型收窄：余额叶子 → `{ state, manual, petId? }`。
+	*  manual = 这次写入是手动触发的（/balance 命令、桌面「查看余额」菜单），由宿主在写入时标记，
+	*  消费端据此决定余额不可用时要不要必弹文字说明。
+	*  petId = 这次刷新「给谁看」（右键菜单点的那只）；缺省 = 不带归属，所有开了余额的宠物都照常显示。
+	*  形状非法 → null，消费端跳过这一拍。 */
+	function readBalance(leaf) {
+		const state = toBalanceState(leaf.data);
+		if (!state) return null;
+		const manual = leaf.data.manual === true;
+		const rawPetId = leaf.data.petId;
+		const petId = typeof rawPetId === "string" && rawPetId !== "" ? rawPetId : void 0;
+		return petId === void 0 ? {
+			state,
+			manual
+		} : {
+			state,
+			manual,
+			petId
+		};
+	}
+	/** 类型收窄：宠物说话叶子 → SayCue（形状非法或空文本 → null，消费端跳过这一拍）。
+	*  碎碎念、命令气泡、对话回复共用这一个叶子——前端本来就是同一条展示链路。
+	*  duration 与 anim 缺省即默认行为（10s + 联动），不写这两个字段的叶子照常能读。 */
+	function readSay(leaf) {
+		if (!leaf.data || typeof leaf.data !== "object") return null;
+		const d = leaf.data;
+		if (d.clear === true) return { kind: "clear" };
+		if (typeof d.text !== "string" || !d.text) return null;
+		return {
+			kind: "say",
+			text: d.text,
+			url: typeof d.url === "string" ? d.url : void 0,
+			duration: typeof d.duration === "number" && Number.isFinite(d.duration) && d.duration >= 0 ? d.duration : void 0,
+			anim: typeof d.anim === "boolean" ? d.anim : void 0,
+			voiceTo: d.voiceTo === "web" || d.voiceTo === "desktop" ? d.voiceTo : void 0
+		};
+	}
+	/** 类型收窄：工作状态叶子 → 快照（形状非法 → null，消费端跳过这一拍）。
+	*  与余额不同没有「手动」标记：工作状态永远由 DSH 事件驱动，没有用户主动要的那条路。 */
+	function readWorkStatus(leaf) {
+		return toWorkStatus(leaf.data);
+	}
+	/** 类型收窄：环境叶子 → EnvState（形状非法 → null，消费端跳过这一拍）。 */
+	function readEnv(leaf) {
+		if (!leaf.data || typeof leaf.data !== "object") return null;
+		const d = leaf.data;
+		if (typeof d.petId !== "string" || d.petId === "") return null;
+		if (typeof d.ts !== "number" || !Number.isFinite(d.ts)) return null;
+		const weather = d.weather === void 0 ? void 0 : envWeatherOf(d.weather);
+		if (d.weather !== void 0 && weather === void 0) return null;
+		return {
+			...typeof d.region === "string" && d.region !== "" ? { region: d.region } : {},
+			...typeof d.city === "string" && d.city !== "" ? { city: d.city } : {},
+			...weather === void 0 ? {} : { weather },
+			petId: d.petId,
+			ts: d.ts
+		};
+	}
+	/** 天气段收窄：任一必备字段缺失或非法 → undefined。 */
+	function envWeatherOf(value) {
+		if (!value || typeof value !== "object" || Array.isArray(value)) return void 0;
+		const w = value;
+		const num = (v) => typeof v === "number" && Number.isFinite(v) ? v : void 0;
+		const city = typeof w.city === "string" ? w.city : void 0;
+		const summary = typeof w.summary === "string" ? w.summary : void 0;
+		const observedAt = typeof w.observedAt === "string" ? w.observedAt : void 0;
+		const temperatureC = num(w.temperatureC);
+		const apparentC = num(w.apparentC);
+		const humidityPercent = num(w.humidityPercent);
+		const windKph = num(w.windKph);
+		const code = num(w.code);
+		if (city === void 0 || summary === void 0 || observedAt === void 0 || temperatureC === void 0 || apparentC === void 0 || humidityPercent === void 0 || windKph === void 0 || code === void 0) return;
+		return {
+			city,
+			summary,
+			temperatureC,
+			apparentC,
+			humidityPercent,
+			windKph,
+			code,
+			observedAt
+		};
+	}
+	/** 类型收窄：文件提示叶子 → FilePromptCue（形状非法 → null，消费端跳过这一拍）。 */
+	function readFilePrompt(leaf) {
+		if (!leaf.data || typeof leaf.data !== "object") return null;
+		const d = leaf.data;
+		for (const key of [
+			"id",
+			"petId",
+			"kind",
+			"kindLabel",
+			"fileName",
+			"filePath",
+			"openFilePath"
+		]) if (typeof d[key] !== "string" || d[key] === "") return null;
+		if (typeof d.ts !== "number" || !Number.isFinite(d.ts)) return null;
+		return {
+			id: d.id,
+			petId: d.petId,
+			kind: d.kind,
+			kindLabel: d.kindLabel,
+			fileName: d.fileName,
+			filePath: d.filePath,
+			openFilePath: d.openFilePath,
+			ts: d.ts
+		};
+	}
+	/** 类型收窄：打开资源叶子 → OpenFileCue（形状非法 → null，消费端跳过这一拍）。 */
+	function readOpenFile(leaf) {
+		if (!leaf.data || typeof leaf.data !== "object") return null;
+		const d = leaf.data;
+		for (const key of [
+			"id",
+			"address",
+			"fileName"
+		]) if (typeof d[key] !== "string" || d[key] === "") return null;
+		if (!d.address.startsWith("dsh-resource://file/absolute/")) return null;
+		if (typeof d.ts !== "number" || !Number.isFinite(d.ts)) return null;
+		return {
+			id: d.id,
+			address: d.address,
+			fileName: d.fileName,
+			ts: d.ts
+		};
+	}
+	/** 类型收窄：点播动画叶子 → 动画名或地址 + 播放回执（两者都空 → null，消费端跳过这一拍）。
+	*  name：该宠物动画池内的名字，名字即文件名，消费端换源并走菜单动作处理（镜像修正、移动类走真实位移）；
+	*  url：第三方给的完整地址，直接换源播一次、不走菜单语义——裸地址没有「是不是文字类/移动类」这些属性。
+	*  「这个动画是否存在于该宠物」由宿主在写入前保证，播放端不兜底。
+	*  playbackId 是宿主受理时生成的回执编号，渲染端在播放的四个时机上报真实状态；
+	*  老宿主不写这个字段 → undefined，按「无回执」处理。
+	*  facing 是调用方显式指定的朝向：undefined = 没指定，不动朝向，保持当前朝向——不是回落 left。 */
+	function readAnim(leaf) {
+		if (!leaf.data || typeof leaf.data !== "object") return null;
+		const d = leaf.data;
+		const name = typeof d.name === "string" && d.name ? d.name : void 0;
+		const url = typeof d.url === "string" && d.url ? d.url : void 0;
+		if (name === void 0 && url === void 0) return null;
+		return {
+			name,
+			url,
+			playbackId: typeof d.playbackId === "string" && d.playbackId ? d.playbackId : void 0,
+			facing: d.facing === "left" || d.facing === "right" ? d.facing : void 0
+		};
+	}
+	/** 类型收窄：占用锁叶子 → LockState（形状非法 → null，消费端跳过这一拍）。
+	*
+	*  这是状态不是指令：宿主写、渲染端读来决定要不要冻结自己——随机链不掷骰、暂停自播动画、
+	*  忽略自动来源的余额与工作状态表现。宿主停不掉一段正在播的视频，「完全静止」最终由渲染端执行。
+	*
+	*  宿主不会到点推一次「锁没了」：expiresAt 是唯一真相，渲染端据此自己定时解除（宿主侧过期是懒判的）。
+	*  读到已经过去的 expiresAt 就等于没有锁——刷新页面后拿到陈旧叶子时必须按这个判，不能只看 locked。
+	*  不含 lockId：那是持锁者的凭证，不能放进人人可读的 /state。
+	*/
+	function readLock(leaf) {
+		if (!leaf.data || typeof leaf.data !== "object") return null;
+		const d = leaf.data;
+		if (d.locked === false) return { locked: false };
+		if (d.locked !== true) return null;
+		if (typeof d.expiresAt !== "number" || !Number.isFinite(d.expiresAt)) return null;
+		return {
+			locked: true,
+			expiresAt: d.expiresAt
+		};
+	}
+	/** 类型收窄：睡觉叶子 → SleepState（形状非法 → null，消费端跳过这一拍）。
+	*
+	*  这是状态不是指令：渲染端读它决定要不要睡，不往回写。三段名字由宿主挑定并一起写进叶子，
+	*  渲染端照此播「开始（一次）→ 循环（无限）→ 起来（一次）」——自己重新挑会让两端播到不同的一套。
+	*  `sleeping: true` 却缺任何一段名 = 形状非法：宁可不睡（保持现状），也不要播一段不存在的动画。
+	*/
+	function readSleep(leaf) {
+		if (!leaf.data || typeof leaf.data !== "object") return null;
+		const d = leaf.data;
+		if (d.sleeping === false) return { sleeping: false };
+		if (d.sleeping !== true) return null;
+		for (const name of [
+			d.start,
+			d.loop,
+			d.end
+		]) if (typeof name !== "string" || name === "") return null;
+		return {
+			sleeping: true,
+			start: d.start,
+			loop: d.loop,
+			end: d.end
+		};
+	}
+	/** 类型收窄：位置指令叶子 → `{ x, y, mode, duration }`（形状非法 → null，消费端跳过这一拍）。
+	*  这是指令不是状态上报：宿主写、前端读来挪宠物，前端不往回写。
+	*  x/y 是宠物中心的归一化坐标（0~1，宿主写入前已夹取）；duration 只有 line 模式才有，其余恒为 0。 */
+	function readPosition(leaf) {
+		if (!leaf.data || typeof leaf.data !== "object") return null;
+		const d = leaf.data;
+		if (typeof d.x !== "number" || !Number.isFinite(d.x)) return null;
+		if (typeof d.y !== "number" || !Number.isFinite(d.y)) return null;
+		if (d.mode !== "instant" && d.mode !== "spring" && d.mode !== "line") return null;
+		if (d.mode === "line") {
+			if (typeof d.duration !== "number" || !Number.isFinite(d.duration) || d.duration < 0) return null;
+			return {
+				x: d.x,
+				y: d.y,
+				mode: "line",
+				duration: d.duration
+			};
+		}
+		return {
+			x: d.x,
+			y: d.y,
+			mode: d.mode,
+			duration: 0
+		};
+	}
+	/** 类型收窄：抛掷指令叶子 → `{ angle, power }`（形状非法 → null，消费端跳过这一拍）。
+	*  angle 单位为度（0 = 正右，逆时针为正）；power 是力度倍率（1.0 = 1200 px/s 软钳速前）。
+	*  同样是指令，前端不往回写。 */
+	function readThrow(leaf) {
+		if (!leaf.data || typeof leaf.data !== "object") return null;
+		const d = leaf.data;
+		if (typeof d.angle !== "number" || !Number.isFinite(d.angle)) return null;
+		if (typeof d.power !== "number" || !Number.isFinite(d.power) || d.power <= 0) return null;
+		return {
+			angle: d.angle,
+			power: d.power
+		};
+	}
+	/** 动作端点：POST 一次，返回是否成功。
+	*  动作不返回数据——数据只有 /state 一个出口。调用方收到 ok 后不需要再做别的：动作写叶子会让
+	*  顶层 counter 变化，挂着的长轮询那一拍立刻返回。 */
+	async function postAction(baseUrl, body) {
+		try {
+			const res = await fetch(baseUrl, {
+				method: "POST",
+				...body === void 0 ? {} : {
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(body)
+				}
+			});
+			if (!res.ok) return false;
+			return (await res.json().catch(() => null))?.ok === true;
+		} catch {
+			return false;
+		}
+	}
+	/** 余额服务商目录：GET 一次并收窄成 `[{ id, name }]`；形状不对、超时或请求失败返回 null。
+	*  菜单的「查询列表」据此列服务——拿不到目录就不出现这一项，不弹空子菜单。 */
+	async function fetchBalanceProviders(baseUrl, timeoutMs = 1500) {
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), timeoutMs);
+		try {
+			const res = await fetch(baseUrl, {
+				cache: "no-store",
+				signal: controller.signal
+			});
+			if (!res.ok) return null;
+			const raw = await res.json().catch(() => null);
+			if (!raw || !Array.isArray(raw.providers)) return null;
+			const list = [];
+			for (const item of raw.providers) {
+				if (!item || typeof item !== "object") continue;
+				const rec = item;
+				if (typeof rec.id === "string" && rec.id !== "" && typeof rec.name === "string" && rec.name !== "") list.push({
+					id: rec.id,
+					name: rec.name
+				});
+			}
+			return list;
+		} catch {
+			return null;
+		} finally {
+			clearTimeout(timer);
+		}
+	}
+	// src/shared/file-prompt/styles.ts
+	/**
+	* AD 文件确认弹窗样式：两端注入同一份 CSS，风格对齐对话弹窗。
+	* @module dsh-pet/src/shared/file-prompt/styles
+	*/
+	const FILE_PROMPT_CSS = [
+		".dsh-pet-file-prompt{position:fixed;z-index:2147483002;width:300px;max-width:82vw;",
+		"background:rgba(255,255,255,.98);border:1px solid rgba(0,0,0,.12);border-radius:10px;",
+		"box-shadow:0 10px 32px rgba(0,0,0,.22);color:#2b2b2b;font-size:14px;line-height:1.5;",
+		"font-family:var(--dsh-pet-font-family,'ShangshouSoftCandy','Yuanti SC','YouYuan','幼圆','Comic Sans MS','PingFang SC','Microsoft YaHei',sans-serif);",
+		"box-sizing:border-box;user-select:none;overflow:hidden}",
+		".dsh-pet-file-prompt *{box-sizing:border-box}",
+		".dsh-pet-file-prompt-title{padding:10px 12px 4px;font-size:15px;font-weight:600}",
+		".dsh-pet-file-prompt-body{padding:0 12px 8px}",
+		".dsh-pet-file-prompt-kind{display:inline-block;margin-bottom:4px;padding:1px 7px;border-radius:999px;",
+		"background:rgba(43,99,255,.1);color:#2b63ff;font-size:12px}",
+		".dsh-pet-file-prompt-name{font-weight:600;overflow-wrap:anywhere}",
+		".dsh-pet-file-prompt-path{margin-top:2px;color:rgba(43,43,43,.55);font-size:12px;",
+		"white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr}",
+		".dsh-pet-file-prompt-actions{display:flex;justify-content:flex-end;gap:8px;padding:8px 12px 10px;",
+		"border-top:1px solid rgba(0,0,0,.07)}",
+		".dsh-pet-file-prompt-btn{border:1px solid rgba(0,0,0,.12);border-radius:7px;background:#fff;",
+		"color:#2b2b2b;padding:5px 14px;font-size:13px;line-height:1.4;cursor:pointer;font-family:inherit}",
+		".dsh-pet-file-prompt-btn:hover{background:rgba(0,0,0,.05)}",
+		".dsh-pet-file-prompt-btn-primary{background:#2b63ff;border-color:#2b63ff;color:#fff}",
+		".dsh-pet-file-prompt-btn-primary:hover{background:#1f52e0}",
+		".dsh-pet-file-prompt-btn:disabled{opacity:.5;cursor:default}"
+	].join("");
+	let injected = false;
+	/** 注入样式一次；重复挂载不重复插标签。 */
+	function injectFilePromptCss() {
+		if (injected || typeof document === "undefined") return;
+		injected = true;
+		const tag = document.createElement("style");
+		tag.dataset.plugin = "dsh-pet";
+		tag.dataset.pluginCss = "dsh-pet/file-prompt";
+		tag.textContent = FILE_PROMPT_CSS;
+		document.head.appendChild(tag);
+	}
+	// src/shared/file-prompt/index.ts
+	/**
+	* AD 文件确认弹窗：两端共用的命令式浮层。
+	*
+	* 只负责展示与把 `{ id, accept }` 送回宿主；真实路径从不由客户端回传，
+	* 因此即使页面被篡改也只能回答「同不同意」，不能指定打开任意文件。
+	* 确认后在 DSH 工作台里开新 tab 渲染（不拉起本机 Altium）。
+	* 定位与夹取复用对话弹窗的纯布局函数，桌面端同样传 clamp / onPlace。
+	*
+	* @module dsh-pet/src/shared/file-prompt
+	*/
+	/** 确认弹窗无操作自动关闭的时长（毫秒）：超时等同「先不了」，静默拒绝并焚候选。 */
+	const FILE_PROMPT_TIMEOUT_MS = 5e3;
+	/**
+	* 启动一次自动关闭计时，返回取消函数。抽成不依赖 DOM 的纯函数，便于无浏览器环境直接钉住行为。
+	* @param onTimeout - 到点回调（调用方负责 close + 静默回传）。
+	* @param delayMs - 超时时长，缺省 {@link FILE_PROMPT_TIMEOUT_MS}。
+	*/
+	function scheduleAutoDismiss(onTimeout, delayMs = FILE_PROMPT_TIMEOUT_MS) {
+		const timer = setTimeout(onTimeout, delayMs);
+		return () => clearTimeout(timer);
+	}
+	/** 点窗外或按 Esc 关闭；返回解绑函数。 */
+	function bindDismiss(root, isClosed, onDismiss) {
+		const onPointerDown = (e) => {
+			if (isClosed() || root.contains(e.target)) return;
+			onDismiss();
+		};
+		const onKeyDown = (e) => {
+			if (e.key === "Escape") onDismiss();
+		};
+		document.addEventListener("mousedown", onPointerDown, true);
+		document.addEventListener("keydown", onKeyDown, true);
+		return () => {
+			document.removeEventListener("mousedown", onPointerDown, true);
+			document.removeEventListener("keydown", onKeyDown, true);
+		};
+	}
+	/** 挂载一个确认弹窗；按钮点击后回写一次，随后关闭。 */
+	function mountFilePrompt(opts) {
+		injectFilePromptCss();
+		const { cue, x = 4, y = 4, clamp } = opts;
+		const url = opts.baseUrl ?? ROUTE_PATH + "/file-prompt/answer";
+		const root = document.createElement("div");
+		root.className = "dsh-pet-file-prompt";
+		root.setAttribute("role", "dialog");
+		const title = document.createElement("div");
+		title.className = "dsh-pet-file-prompt-title";
+		title.textContent = "要在工作台中查看这个文件吗？";
+		const body = document.createElement("div");
+		body.className = "dsh-pet-file-prompt-body";
+		const kind = document.createElement("div");
+		kind.className = "dsh-pet-file-prompt-kind";
+		kind.textContent = cue.kindLabel;
+		const name = document.createElement("div");
+		name.className = "dsh-pet-file-prompt-name";
+		name.textContent = cue.fileName;
+		const path = document.createElement("div");
+		path.className = "dsh-pet-file-prompt-path";
+		path.textContent = cue.filePath;
+		path.title = cue.filePath;
+		body.append(kind, name, path);
+		const actions = document.createElement("div");
+		actions.className = "dsh-pet-file-prompt-actions";
+		const cancel = document.createElement("button");
+		cancel.type = "button";
+		cancel.className = "dsh-pet-file-prompt-btn";
+		cancel.textContent = "先不了";
+		const ok = document.createElement("button");
+		ok.type = "button";
+		ok.className = "dsh-pet-file-prompt-btn dsh-pet-file-prompt-btn-primary";
+		ok.textContent = "在工作台中查看";
+		actions.append(cancel, ok);
+		root.append(title, body, actions);
+		document.body.appendChild(root);
+		let bounds;
+		const place = () => {
+			const anchor = opts.getAnchor?.() ?? {
+				x,
+				y
+			};
+			const { width, height } = root.getBoundingClientRect();
+			const pos = chatDialogPosition(bounds, anchor, width, height);
+			root.style.left = pos.x + "px";
+			root.style.top = pos.y + "px";
+			opts.onPlace?.();
+		};
+		const refreshLayout = () => {
+			bounds = chatDialogBounds(typeof clamp === "function" ? clamp() : clamp, window.innerWidth, window.innerHeight);
+			root.style.maxWidth = `min(82vw, ${bounds.w}px)`;
+			root.style.maxHeight = bounds.h + "px";
+			place();
+		};
+		let closed = false;
+		let answered = false;
+		let unbindDismiss = () => {};
+		let observer = null;
+		let cancelAutoDismiss = () => {};
+		const close = () => {
+			if (closed) return;
+			closed = true;
+			cancelAutoDismiss();
+			observer?.disconnect();
+			window.removeEventListener("resize", refreshLayout);
+			unbindDismiss();
+			root.remove();
+			if (opts.onClose) opts.onClose();
+		};
+		/** 静默拒绝：先关窗，再回传，让宿主清掉候选与 id 占用。silent 只压掉「好嘞」气泡，不影响清理。
+		*  点窗外 / Esc / 超时共用这条路径；answered 保证与按钮确认互斥，只回传一次。 */
+		const rejectSilently = () => {
+			if (answered) return;
+			answered = true;
+			close();
+			postAction(url, {
+				id: cue.id,
+				accept: false,
+				silent: true
+			});
+		};
+		const answer = (accept) => {
+			if (answered) return;
+			answered = true;
+			cancelAutoDismiss();
+			cancel.disabled = true;
+			ok.disabled = true;
+			postAction(url, {
+				id: cue.id,
+				accept
+			}).finally(() => {
+				close();
+			});
+		};
+		cancel.addEventListener("click", () => answer(false));
+		ok.addEventListener("click", () => answer(true));
+		unbindDismiss = bindDismiss(root, () => closed, rejectSilently);
+		observer = new ResizeObserver(place);
+		refreshLayout();
+		observer.observe(root);
+		window.addEventListener("resize", refreshLayout);
+		cancelAutoDismiss = scheduleAutoDismiss(rejectSilently);
+		cancel.focus();
+		return {
+			el: root,
+			close,
+			refreshLayout
+		};
+	}
+	// src/shared/file-address.ts
+	const ABSOLUTE_PREFIX = "dsh-resource://file/absolute/";
+	const SESSION_PREFIX = "dsh-resource://file/session/";
+	/** 逐段编码一个 id / 路径段，盘符冒号（C:）保留字面量。 */
+	function encodeSegment(segment) {
+		return encodeURIComponent(segment).replace(/%3A/gi, ":");
+	}
+	/**
+	* 由绝对路径构造 `dsh-resource://file/absolute/<path>`。
+	* 反斜杠归一为 `/`；去前导 `/`，UNC（`\\server\share`）保留一个空首段。
+	*/
+	function absoluteFileAddress(path) {
+		const normalized = path.replace(/\\/g, "/");
+		const unc = normalized.startsWith("//");
+		const encoded = normalized.replace(/^\/+/, "").split("/").map(encodeSegment).join("/");
+		return `${ABSOLUTE_PREFIX}${unc ? "/" : ""}${encoded}`;
+	}
+	/**
+	* absolute scope 地址 → session scope 地址（client 端在 openResource 前调用）。
+	*
+	* 两段的路径编码口径完全一致（逐段 encode、保留盘符冒号），只需换 scope 段并补回
+	* absolute 丢掉的前导 `/`：盘符路径不加；UNC 与 POSIX 绝对路径补一个，才能得到与
+	* harness `sessionFileAddress` / `fileAddressFor` 相同的地址形态。
+	*
+	* @param address - host 写进 openFile section 的 absolute scope 地址。
+	* @param sessionId - 当前 on-screen session id。
+	* @returns session scope 地址；地址不是 absolute scope 或 sessionId 为空时返回 undefined。
+	*/
+	function toSessionFileAddress(address, sessionId) {
+		if (!address.startsWith(ABSOLUTE_PREFIX) || sessionId === "") return void 0;
+		const encodedPath = address.slice(29);
+		if (encodedPath === "") return void 0;
+		const first = encodedPath.split("/")[0];
+		const sessionPath = /^[A-Za-z]:$/.test(first) ? encodedPath : "/" + encodedPath;
+		return `${SESSION_PREFIX}${encodeSegment(sessionId)}/${sessionPath}`;
+	}
+	/**
+	* session scope 地址 → absolute scope 地址（与 toSessionFileAddress 互为逆运算）。
+	*
+	* Web 客户端上报工作台真实 tab 的 `contentId` 时调用：只接受当前 sessionId 下的
+	* `dsh-resource://file/session/...` 地址，其他 tab 类型返回 undefined。盘符路径不加
+	* 前导 `/`，UNC / POSIX 绝对路径补一个，与 absoluteFileAddress 的输出严格同口径。
+	*/
+	function fromSessionFileAddress(address, sessionId) {
+		if (sessionId === "") return void 0;
+		const prefix = `${SESSION_PREFIX}${encodeSegment(sessionId)}/`;
+		if (!address.startsWith(prefix)) return void 0;
+		const rest = address.slice(prefix.length);
+		if (rest === "") return void 0;
+		const first = rest.split("/")[0];
+		const isDrive = /^[A-Za-z]:$/.test(first);
+		return `${ABSOLUTE_PREFIX}${isDrive ? rest : "/" + rest.replace(/^\/+/, "")}`;
+	}
+	// src/shared/file-prompt-text.ts
+	/**
+	* 文件确认气泡的文案：宿主在 file-monitor/register() 里写进 `pets.<id>.say`，
+	* 网页端在已打开文件时据此识别并抑制同一条气泡（见 client/pet/multi.ts）。
+	*
+	* 两端共用这一个纯函数，避免文案改动后一端漂移导致抑制失效。
+	* 无 DOM / Node 依赖，宿主与浏览器都能直接 import。
+	*
+	* @module dsh-pet/src/shared/file-prompt-text
+	*/
+	/** 发现 AD 文件时那句气泡的文案。 */
+	function filePromptBubbleText(label, fileName) {
+		return `发现${label}「${fileName}」，点确定我在工作台里打开～`;
 	}
 	// src/shared/physics/constants.ts
 	/** 拖拽弹簧刚度：越大跟手越紧。 */
@@ -4441,379 +5126,6 @@ var PetShared = (function(exports) {
 			el: root,
 			close
 		};
-	}
-	// src/shared/state.ts
-	/**
-	* 轮询状态（/state）的客户端侧纯逻辑：拉取、叶子拍平、与基线比对。
-	* 不负责写状态——动作端点只回执，数据只有一个出口；路径只按已知前后缀解析成落点
-	* （见 resolveLeafPath），绝不按点号切分，因为宠物 id 允许含点号。
-	* 两端共用同一份；首拉只记基线不渲染，否则刷新页面会把旧气泡重放一遍。
-	* @module dsh-pet/src/shared/state
-	*/
-	/** 叶子规范化：形状不对（非对象或 counter 非数字）→ null，不让脏数据进渲染层。 */
-	function normLeaf(value) {
-		if (!value || typeof value !== "object") return null;
-		const leaf = value;
-		if (typeof leaf.counter !== "number" || !Number.isFinite(leaf.counter)) return null;
-		return {
-			counter: leaf.counter,
-			data: leaf.data ?? null
-		};
-	}
-	/** 拉一次 /state；失败、HTTP 非 2xx 或形状不对都返回 null（轮询侧静默重试）。
-	*  wait 传了就带 ?since=&timeout= 走长轮询：宿主在版本没变时挂起，直到任意叶子被写过或超时；
-	*  不传则立刻返回全量。 */
-	async function fetchState(baseUrl = ROUTE_PATH + "/state", wait) {
-		try {
-			const url = wait ? `${baseUrl}?since=${wait.since}&timeout=${wait.timeoutMs}` : baseUrl;
-			const res = await fetch(url, { cache: "no-store" });
-			if (!res.ok) return null;
-			const raw = await res.json().catch(() => null);
-			if (!raw || typeof raw !== "object" || raw.ok === false) return null;
-			const sections = {};
-			const rawSections = raw.sections && typeof raw.sections === "object" ? raw.sections : {};
-			for (const [name, value] of Object.entries(rawSections)) {
-				const leaf = normLeaf(value);
-				if (leaf) sections[name] = leaf;
-			}
-			const pets = {};
-			const rawPets = raw.pets && typeof raw.pets === "object" ? raw.pets : {};
-			for (const [petId, entry] of Object.entries(rawPets)) {
-				if (!entry || typeof entry !== "object") continue;
-				const leaves = {};
-				for (const [name, value] of Object.entries(entry)) {
-					const leaf = normLeaf(value);
-					if (leaf) leaves[name] = leaf;
-				}
-				pets[petId] = leaves;
-			}
-			return {
-				counter: typeof raw.counter === "number" && Number.isFinite(raw.counter) ? raw.counter : void 0,
-				sections,
-				pets
-			};
-		} catch {
-			return null;
-		}
-	}
-	/** 遍历 S 的所有叶子（sections 在前、pets 在后）。 */
-	function* walkLeaves(s) {
-		for (const [name, leaf] of Object.entries(s.sections ?? {})) yield ["sections." + name, leaf];
-		for (const [petId, leaves] of Object.entries(s.pets ?? {})) for (const [name, leaf] of Object.entries(leaves ?? {})) yield ["pets." + petId + "." + name, leaf];
-	}
-	/** S → { 叶子路径: counter }，首拉基线用；新增的 section 或宠物自动纳入。 */
-	function flattenCounters(s) {
-		const out = {};
-		for (const [path, leaf] of walkLeaves(s)) out[path] = leaf.counter;
-		return out;
-	}
-	/** 与基线比对并就地推进基线，返回本次变化的叶子。
-	*  首拉不要调它（用 flattenCounters 记基线），否则页面刷新会把旧数据重放一遍。 */
-	function takeChanged(s, baseline) {
-		const out = [];
-		for (const [path, leaf] of walkLeaves(s)) {
-			if (baseline[path] === leaf.counter) continue;
-			baseline[path] = leaf.counter;
-			out.push({
-				path,
-				leaf
-			});
-		}
-		return out;
-	}
-	/**
-	* `sections.desktop` → 桌面显示面是否在线（网页端据此让位渲染）。
-	*
-	* 只认 `data.online === true`：叶子没写过（data 为 null）或形状不对一律按离线处理，
-	* 网页端照常显示——桌面端没起时不该因为一个缺失的叶子而让页面空着。
-	*/
-	function readDesktopPresence(leaf) {
-		const data = leaf?.data;
-		if (!data || typeof data !== "object") return false;
-		return data.online === true;
-	}
-	/** 分段叶子名的全集；新增 section 叶子时与 {@link SectionLeafName} 一起改。 */
-	const SECTION_LEAF_NAMES = [
-		"config",
-		"balance",
-		"workStatus",
-		"notify",
-		"menu",
-		"focusSession",
-		"env"
-	];
-	/** 宠物叶子名的全集；新增宠物叶子时与 {@link PetLeafName} 一起改。 */
-	const PET_LEAF_NAMES = [
-		"say",
-		"anim",
-		"position",
-		"throw",
-		"lock",
-		"sleep"
-	];
-	/** 把字符串收窄成分段叶子名。 */
-	function isSectionLeafName(name) {
-		return SECTION_LEAF_NAMES.includes(name);
-	}
-	/** 把字符串收窄成宠物叶子名。 */
-	function isPetLeafName(name) {
-		return PET_LEAF_NAMES.includes(name);
-	}
-	/**
-	* 把叶子路径解析成落点；不认识的（含空宠物 id、空叶子名）→ null，消费端跳过这一拍。
-	*
-	* 宠物 id 允许含点号，所以只按**最后一个**点切叶子名，绝不 `split('.')`：`pets.a.b.say` 的宠物是
-	* `a.b`。规则在这里而不是在分发处，是为了能脱离 React 断言——两端共用同一份口径。
-	*/
-	function resolveLeafPath(path) {
-		if (path.startsWith("sections.")) {
-			const name = path.slice(9);
-			return isSectionLeafName(name) ? {
-				where: "section",
-				name
-			} : null;
-		}
-		if (!path.startsWith("pets.")) return null;
-		const rest = path.slice(5);
-		const dot = rest.lastIndexOf(".");
-		if (dot <= 0) return null;
-		const name = rest.slice(dot + 1);
-		return isPetLeafName(name) ? {
-			where: "pet",
-			name,
-			petId: rest.slice(0, dot)
-		} : null;
-	}
-	/** 类型收窄：余额叶子 → `{ state, manual, petId? }`。
-	*  manual = 这次写入是手动触发的（/balance 命令、桌面「查看余额」菜单），由宿主在写入时标记，
-	*  消费端据此决定余额不可用时要不要必弹文字说明。
-	*  petId = 这次刷新「给谁看」（右键菜单点的那只）；缺省 = 不带归属，所有开了余额的宠物都照常显示。
-	*  形状非法 → null，消费端跳过这一拍。 */
-	function readBalance(leaf) {
-		const state = toBalanceState(leaf.data);
-		if (!state) return null;
-		const manual = leaf.data.manual === true;
-		const rawPetId = leaf.data.petId;
-		const petId = typeof rawPetId === "string" && rawPetId !== "" ? rawPetId : void 0;
-		return petId === void 0 ? {
-			state,
-			manual
-		} : {
-			state,
-			manual,
-			petId
-		};
-	}
-	/** 类型收窄：宠物说话叶子 → SayCue（形状非法或空文本 → null，消费端跳过这一拍）。
-	*  碎碎念、命令气泡、对话回复共用这一个叶子——前端本来就是同一条展示链路。
-	*  duration 与 anim 缺省即默认行为（10s + 联动），不写这两个字段的叶子照常能读。 */
-	function readSay(leaf) {
-		if (!leaf.data || typeof leaf.data !== "object") return null;
-		const d = leaf.data;
-		if (d.clear === true) return { kind: "clear" };
-		if (typeof d.text !== "string" || !d.text) return null;
-		return {
-			kind: "say",
-			text: d.text,
-			url: typeof d.url === "string" ? d.url : void 0,
-			duration: typeof d.duration === "number" && Number.isFinite(d.duration) && d.duration >= 0 ? d.duration : void 0,
-			anim: typeof d.anim === "boolean" ? d.anim : void 0,
-			voiceTo: d.voiceTo === "web" || d.voiceTo === "desktop" ? d.voiceTo : void 0
-		};
-	}
-	/** 类型收窄：工作状态叶子 → 快照（形状非法 → null，消费端跳过这一拍）。
-	*  与余额不同没有「手动」标记：工作状态永远由 DSH 事件驱动，没有用户主动要的那条路。 */
-	function readWorkStatus(leaf) {
-		return toWorkStatus(leaf.data);
-	}
-	/** 类型收窄：环境叶子 → EnvState（形状非法 → null，消费端跳过这一拍）。 */
-	function readEnv(leaf) {
-		if (!leaf.data || typeof leaf.data !== "object") return null;
-		const d = leaf.data;
-		if (typeof d.petId !== "string" || d.petId === "") return null;
-		if (typeof d.ts !== "number" || !Number.isFinite(d.ts)) return null;
-		const weather = d.weather === void 0 ? void 0 : envWeatherOf(d.weather);
-		if (d.weather !== void 0 && weather === void 0) return null;
-		return {
-			...typeof d.region === "string" && d.region !== "" ? { region: d.region } : {},
-			...typeof d.city === "string" && d.city !== "" ? { city: d.city } : {},
-			...weather === void 0 ? {} : { weather },
-			petId: d.petId,
-			ts: d.ts
-		};
-	}
-	/** 天气段收窄：任一必备字段缺失或非法 → undefined。 */
-	function envWeatherOf(value) {
-		if (!value || typeof value !== "object" || Array.isArray(value)) return void 0;
-		const w = value;
-		const num = (v) => typeof v === "number" && Number.isFinite(v) ? v : void 0;
-		const city = typeof w.city === "string" ? w.city : void 0;
-		const summary = typeof w.summary === "string" ? w.summary : void 0;
-		const observedAt = typeof w.observedAt === "string" ? w.observedAt : void 0;
-		const temperatureC = num(w.temperatureC);
-		const apparentC = num(w.apparentC);
-		const humidityPercent = num(w.humidityPercent);
-		const windKph = num(w.windKph);
-		const code = num(w.code);
-		if (city === void 0 || summary === void 0 || observedAt === void 0 || temperatureC === void 0 || apparentC === void 0 || humidityPercent === void 0 || windKph === void 0 || code === void 0) return;
-		return {
-			city,
-			summary,
-			temperatureC,
-			apparentC,
-			humidityPercent,
-			windKph,
-			code,
-			observedAt
-		};
-	}
-	/** 类型收窄：点播动画叶子 → 动画名或地址 + 播放回执（两者都空 → null，消费端跳过这一拍）。
-	*  name：该宠物动画池内的名字，名字即文件名，消费端换源并走菜单动作处理（镜像修正、移动类走真实位移）；
-	*  url：第三方给的完整地址，直接换源播一次、不走菜单语义——裸地址没有「是不是文字类/移动类」这些属性。
-	*  「这个动画是否存在于该宠物」由宿主在写入前保证，播放端不兜底。
-	*  playbackId 是宿主受理时生成的回执编号，渲染端在播放的四个时机上报真实状态；
-	*  老宿主不写这个字段 → undefined，按「无回执」处理。
-	*  facing 是调用方显式指定的朝向：undefined = 没指定，不动朝向，保持当前朝向——不是回落 left。 */
-	function readAnim(leaf) {
-		if (!leaf.data || typeof leaf.data !== "object") return null;
-		const d = leaf.data;
-		const name = typeof d.name === "string" && d.name ? d.name : void 0;
-		const url = typeof d.url === "string" && d.url ? d.url : void 0;
-		if (name === void 0 && url === void 0) return null;
-		return {
-			name,
-			url,
-			playbackId: typeof d.playbackId === "string" && d.playbackId ? d.playbackId : void 0,
-			facing: d.facing === "left" || d.facing === "right" ? d.facing : void 0
-		};
-	}
-	/** 类型收窄：占用锁叶子 → LockState（形状非法 → null，消费端跳过这一拍）。
-	*
-	*  这是状态不是指令：宿主写、渲染端读来决定要不要冻结自己——随机链不掷骰、暂停自播动画、
-	*  忽略自动来源的余额与工作状态表现。宿主停不掉一段正在播的视频，「完全静止」最终由渲染端执行。
-	*
-	*  宿主不会到点推一次「锁没了」：expiresAt 是唯一真相，渲染端据此自己定时解除（宿主侧过期是懒判的）。
-	*  读到已经过去的 expiresAt 就等于没有锁——刷新页面后拿到陈旧叶子时必须按这个判，不能只看 locked。
-	*  不含 lockId：那是持锁者的凭证，不能放进人人可读的 /state。
-	*/
-	function readLock(leaf) {
-		if (!leaf.data || typeof leaf.data !== "object") return null;
-		const d = leaf.data;
-		if (d.locked === false) return { locked: false };
-		if (d.locked !== true) return null;
-		if (typeof d.expiresAt !== "number" || !Number.isFinite(d.expiresAt)) return null;
-		return {
-			locked: true,
-			expiresAt: d.expiresAt
-		};
-	}
-	/** 类型收窄：睡觉叶子 → SleepState（形状非法 → null，消费端跳过这一拍）。
-	*
-	*  这是状态不是指令：渲染端读它决定要不要睡，不往回写。三段名字由宿主挑定并一起写进叶子，
-	*  渲染端照此播「开始（一次）→ 循环（无限）→ 起来（一次）」——自己重新挑会让两端播到不同的一套。
-	*  `sleeping: true` 却缺任何一段名 = 形状非法：宁可不睡（保持现状），也不要播一段不存在的动画。
-	*/
-	function readSleep(leaf) {
-		if (!leaf.data || typeof leaf.data !== "object") return null;
-		const d = leaf.data;
-		if (d.sleeping === false) return { sleeping: false };
-		if (d.sleeping !== true) return null;
-		for (const name of [
-			d.start,
-			d.loop,
-			d.end
-		]) if (typeof name !== "string" || name === "") return null;
-		return {
-			sleeping: true,
-			start: d.start,
-			loop: d.loop,
-			end: d.end
-		};
-	}
-	/** 类型收窄：位置指令叶子 → `{ x, y, mode, duration }`（形状非法 → null，消费端跳过这一拍）。
-	*  这是指令不是状态上报：宿主写、前端读来挪宠物，前端不往回写。
-	*  x/y 是宠物中心的归一化坐标（0~1，宿主写入前已夹取）；duration 只有 line 模式才有，其余恒为 0。 */
-	function readPosition(leaf) {
-		if (!leaf.data || typeof leaf.data !== "object") return null;
-		const d = leaf.data;
-		if (typeof d.x !== "number" || !Number.isFinite(d.x)) return null;
-		if (typeof d.y !== "number" || !Number.isFinite(d.y)) return null;
-		if (d.mode !== "instant" && d.mode !== "spring" && d.mode !== "line") return null;
-		if (d.mode === "line") {
-			if (typeof d.duration !== "number" || !Number.isFinite(d.duration) || d.duration < 0) return null;
-			return {
-				x: d.x,
-				y: d.y,
-				mode: "line",
-				duration: d.duration
-			};
-		}
-		return {
-			x: d.x,
-			y: d.y,
-			mode: d.mode,
-			duration: 0
-		};
-	}
-	/** 类型收窄：抛掷指令叶子 → `{ angle, power }`（形状非法 → null，消费端跳过这一拍）。
-	*  angle 单位为度（0 = 正右，逆时针为正）；power 是力度倍率（1.0 = 1200 px/s 软钳速前）。
-	*  同样是指令，前端不往回写。 */
-	function readThrow(leaf) {
-		if (!leaf.data || typeof leaf.data !== "object") return null;
-		const d = leaf.data;
-		if (typeof d.angle !== "number" || !Number.isFinite(d.angle)) return null;
-		if (typeof d.power !== "number" || !Number.isFinite(d.power) || d.power <= 0) return null;
-		return {
-			angle: d.angle,
-			power: d.power
-		};
-	}
-	/** 动作端点：POST 一次，返回是否成功。
-	*  动作不返回数据——数据只有 /state 一个出口。调用方收到 ok 后不需要再做别的：动作写叶子会让
-	*  顶层 counter 变化，挂着的长轮询那一拍立刻返回。 */
-	async function postAction(baseUrl, body) {
-		try {
-			const res = await fetch(baseUrl, {
-				method: "POST",
-				...body === void 0 ? {} : {
-					headers: { "content-type": "application/json" },
-					body: JSON.stringify(body)
-				}
-			});
-			if (!res.ok) return false;
-			return (await res.json().catch(() => null))?.ok === true;
-		} catch {
-			return false;
-		}
-	}
-	/** 余额服务商目录：GET 一次并收窄成 `[{ id, name }]`；形状不对、超时或请求失败返回 null。
-	*  菜单的「查询列表」据此列服务——拿不到目录就不出现这一项，不弹空子菜单。 */
-	async function fetchBalanceProviders(baseUrl, timeoutMs = 1500) {
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), timeoutMs);
-		try {
-			const res = await fetch(baseUrl, {
-				cache: "no-store",
-				signal: controller.signal
-			});
-			if (!res.ok) return null;
-			const raw = await res.json().catch(() => null);
-			if (!raw || !Array.isArray(raw.providers)) return null;
-			const list = [];
-			for (const item of raw.providers) {
-				if (!item || typeof item !== "object") continue;
-				const rec = item;
-				if (typeof rec.id === "string" && rec.id !== "" && typeof rec.name === "string" && rec.name !== "") list.push({
-					id: rec.id,
-					name: rec.name
-				});
-			}
-			return list;
-		} catch {
-			return null;
-		} finally {
-			clearTimeout(timer);
-		}
 	}
 	// src/shared/focus.ts
 	/**
@@ -9122,6 +9434,7 @@ var PetShared = (function(exports) {
 	exports.DEFAULT_THROW_POWER = DEFAULT_THROW_POWER;
 	exports.DRAG_THRESHOLD = DRAG_THRESHOLD;
 	exports.FEET_Y = FEET_Y;
+	exports.FILE_PROMPT_TIMEOUT_MS = FILE_PROMPT_TIMEOUT_MS;
 	exports.FONT_PRESETS = FONT_PRESETS;
 	exports.FONT_REF_SIZE = FONT_REF_SIZE;
 	exports.FONT_SIZE_MAX = FONT_SIZE_MAX;
@@ -9150,6 +9463,7 @@ var PetShared = (function(exports) {
 	exports.PET_DISPLAYS = PET_DISPLAYS;
 	exports.PET_REF_WIDTH = PET_REF_WIDTH;
 	exports.PLAYBACK_WAIT_MAX_MS = PLAYBACK_WAIT_MAX_MS;
+	exports.PROJECT_EXTENSIONS = PROJECT_EXTENSIONS;
 	exports.QUOTA_CRIT_PERCENT = QUOTA_CRIT_PERCENT;
 	exports.QUOTA_WARN_PERCENT = QUOTA_WARN_PERCENT;
 	exports.RELEASE_STALE_MS = RELEASE_STALE_MS;
@@ -9189,6 +9503,7 @@ var PetShared = (function(exports) {
 	exports.WINDOW_LABELS = WINDOW_LABELS;
 	exports.WORK_STATUS_INDEX = WORK_STATUS_INDEX;
 	exports.WORK_STATUS_STATES = WORK_STATUS_STATES;
+	exports.absoluteFileAddress = absoluteFileAddress;
 	exports.addTodo = addTodo;
 	exports.anchorPixel = anchorPixel;
 	exports.applyMenuConfig = applyMenuConfig;
@@ -9227,6 +9542,7 @@ var PetShared = (function(exports) {
 	exports.estimateReleaseVelocity = estimateReleaseVelocity;
 	exports.fetchBalanceProviders = fetchBalanceProviders;
 	exports.fetchState = fetchState;
+	exports.filePromptBubbleText = filePromptBubbleText;
 	exports.firstImageFile = firstImageFile;
 	exports.firstImageFromClipboard = firstImageFromClipboard;
 	exports.fitWindowInArea = fitWindowInArea;
@@ -9236,6 +9552,7 @@ var PetShared = (function(exports) {
 	exports.fontStackOf = fontStackOf;
 	exports.formatDateTimeLocal = formatDateTimeLocal;
 	exports.frameToToast = frameToToast;
+	exports.fromSessionFileAddress = fromSessionFileAddress;
 	exports.getVoiceState = getVoiceState;
 	exports.impactAnimReady = impactAnimReady;
 	exports.indexAtPoint = indexAtPoint;
@@ -9248,6 +9565,7 @@ var PetShared = (function(exports) {
 	exports.isImageFile = isImageFile;
 	exports.isNoMirrorAnimation = isNoMirrorAnimation;
 	exports.isNoteHotkey = isNoteHotkey;
+	exports.isProjectFile = isProjectFile;
 	exports.isSleepAllowedAction = isSleepAllowedAction;
 	exports.isSleepHotkey = isSleepHotkey;
 	exports.isTodoHotkey = isTodoHotkey;
@@ -9260,6 +9578,7 @@ var PetShared = (function(exports) {
 	exports.metaLabel = metaLabel;
 	exports.mountChatDialog = mountChatDialog;
 	exports.mountContextMenu = mountContextMenu;
+	exports.mountFilePrompt = mountFilePrompt;
 	exports.mountPrefixOf = mountPrefixOf;
 	exports.mountScorePopup = mountScorePopup;
 	exports.nearestIndex = nearestIndex;
@@ -9291,8 +9610,10 @@ var PetShared = (function(exports) {
 	exports.readBalance = readBalance;
 	exports.readDesktopPresence = readDesktopPresence;
 	exports.readEnv = readEnv;
+	exports.readFilePrompt = readFilePrompt;
 	exports.readLock = readLock;
 	exports.readMenuItems = readMenuItems;
+	exports.readOpenFile = readOpenFile;
 	exports.readPosition = readPosition;
 	exports.readSay = readSay;
 	exports.readSleep = readSleep;
@@ -9317,6 +9638,7 @@ var PetShared = (function(exports) {
 	exports.revealSucceeded = revealSucceeded;
 	exports.rollKind = rollKind;
 	exports.routePathOf = routePathOf;
+	exports.scheduleAutoDismiss = scheduleAutoDismiss;
 	exports.screenOfBox = screenOfBox;
 	exports.sendChat = sendChat;
 	exports.setSurface = setSurface;
@@ -9353,6 +9675,7 @@ var PetShared = (function(exports) {
 	exports.throwSubsteps = throwSubsteps;
 	exports.throwVelocity = throwVelocity;
 	exports.toBalanceState = toBalanceState;
+	exports.toSessionFileAddress = toSessionFileAddress;
 	exports.toWorkStatus = toWorkStatus;
 	exports.todoPanelTopMarginPx = todoPanelTopMarginPx;
 	exports.todoUrgency = todoUrgency;

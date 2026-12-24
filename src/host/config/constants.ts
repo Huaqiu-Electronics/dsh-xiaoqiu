@@ -65,6 +65,7 @@ export const GLOBAL_DEFAULT_KEYS = [
   'notePanelScale',
   'chatMemoryRounds',
   'memory',
+  'fileMonitor',
   'whisperModel',
   'chatModel',
   'eventsRefreshSec',

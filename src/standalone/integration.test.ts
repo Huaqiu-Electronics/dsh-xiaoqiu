@@ -152,9 +152,11 @@ describe('插件宿主半边在独立模式下跑起来了', () => {
       'config',
       'desktop',
       'env',
+      'filePrompt',
       'focusSession',
       'menu',
       'notify',
+      'openFile',
       'workStatus',
     ]);
     assert.equal(body.sections.balance?.counter, 0);

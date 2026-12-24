@@ -13,8 +13,13 @@ import { failResult, invalidJson, methodNotAllowed, okResult, payloadTooLarge } 
 
 /** 轮询状态领域：未命中返回 undefined，命中返回应答。 */
 export async function handleStateRoutes(deps: PetRouteDeps, input: RouteInput): Promise<RouteResult | undefined> {
-  const { EXTERNAL_WORK_SESSION, ctx, nextExternalWorkSeq, publishWorkStatus, state, workStatus } = deps;
+  const { EXTERNAL_WORK_SESSION, ctx, nextExternalWorkSeq, publishWorkStatus, state, workbenchFiles, workStatus } = deps;
   const { body, method, rest, signal, url } = input;
+  // /state 顶层附加字段（不在 sections 里，不影响既有 section 契约）：工作台真实已打开的文件地址。
+  const withWorkbenchFiles = (snapshot: ReturnType<typeof state.read>): Record<string, unknown> => ({
+    ...snapshot,
+    workbenchFiles: workbenchFiles.read(),
+  });
 
   // 可选模型清单（设置页「AI 模型」下拉框数据源）：与 DSH 模型选择器同源，都来自宿主 llm 服务。
   // 只读、无副作用；某个服务商列模型失败（适配器不支持 / 网络）只让它空着，不拖垮整张清单。
@@ -74,7 +79,7 @@ export async function handleStateRoutes(deps: PetRouteDeps, input: RouteInput): 
     // 两者都没传 → 立刻返回；已经有新东西 → 也立刻返回（别白等一整个 timeout）。
     // timeout=0 走挂起分支，下一拍就醒，等价「立刻返回」，这里不特判。
     if (parsed.kind === 'none' || current.counter !== parsed.since) {
-      return okResult(current, headers);
+      return okResult(withWorkbenchFiles(current), headers);
     }
     const since = parsed.since;
     return await new Promise<RouteResult>((resolveWait) => {
@@ -89,7 +94,7 @@ export async function handleStateRoutes(deps: PetRouteDeps, input: RouteInput): 
       const cancel = state.wait({
         since,
         timeoutMs: parsed.timeoutMs,
-        onWake: () => settle(okResult(state.read(), headers)),
+        onWake: () => settle(okResult(withWorkbenchFiles(state.read()), headers)),
       });
       // 调用方断开：取消等待者（清掉它的超时定时器），以「无需应答」收尾。
       const onAbort = (): void => {
@@ -102,6 +107,33 @@ export async function handleStateRoutes(deps: PetRouteDeps, input: RouteInput): 
       }
       signal?.addEventListener('abort', onAbort, { once: true });
     });
+  }
+
+  // Web 客户端上报工作台真实 tab 的文件地址（absolute scope），供桌面 Helper 做已打开判定。
+  // 不写 sections / 不推进 counter，但列表变化时唤醒长轮询让 Helper 立刻拿到最新快照。
+  if (rest === 'workbench-files') {
+    if (method !== 'POST') return methodNotAllowed();
+    if (Buffer.byteLength(body ?? '', 'utf8') > 32 * 1024) return payloadTooLarge('body too large');
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(body ?? '');
+    } catch {
+      return invalidJson();
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return invalidJson();
+    const payload = parsed as { clientId?: unknown; addresses?: unknown; remove?: unknown };
+    if (typeof payload.clientId !== 'string' || payload.clientId === '') {
+      return failResult('bad-request', 'invalid clientId');
+    }
+    const before = workbenchFiles.read().join('\0');
+    if (payload.remove === true) {
+      workbenchFiles.remove(payload.clientId);
+    } else {
+      if (!Array.isArray(payload.addresses)) return failResult('bad-request', 'invalid addresses');
+      workbenchFiles.report(payload.clientId, payload.addresses);
+    }
+    if (workbenchFiles.read().join('\0') !== before) state.notify();
+    return okResult({ ok: true });
   }
 
   // 外部写入工作状态：POST 设置固定外部槽 `api` 的档位（task 省略 = 保留，null = 清空），

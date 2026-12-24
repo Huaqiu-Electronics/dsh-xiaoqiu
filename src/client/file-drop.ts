@@ -2,6 +2,7 @@
  * 拖拽文件的归属：认领落在我们界面上的 drop，避免同一张图被 DSH 与桌宠各处理一次。
  */
 import { dragHasFiles, firstImageFile } from '../shared/chat/image-pick.ts';
+import { isProjectFile } from '../shared/constants.ts';
 
 /** 落点自己的高亮类名；具体样式由各落点自己写。 */
 export const DROP_TARGET_CLASS = 'is-drop-target';
@@ -65,6 +66,22 @@ export function claimFileDrop(event: DragLike): File | undefined {
   event.stopPropagation();
   hideHostDropOverlay();
   return firstImageFile(event.dataTransfer);
+}
+
+/**
+ * 拖进来的文件里第一只可打开工程文件（AD 全套）；没有返回 undefined。
+ *
+ * 与 `claimFileDrop` 配套用：先认领事件（拦默认导航与冒泡），再从同一个 dataTransfer 里找工程文件。
+ * 浏览器拿不到拖入文件的完整路径，只能把文件名交给宿主按最近一次资源管理器选中还原。
+ * 扩展名判定与宿主 classify.ts 同源（共享 isProjectFile），避免两端白名单漂移。
+ */
+export function findDroppedProject(event: DragLike): File | undefined {
+  const files = event.dataTransfer?.files;
+  if (!files) return undefined;
+  for (const file of Array.from(files)) {
+    if (isProjectFile(file.name)) return file;
+  }
+  return undefined;
 }
 
 /**

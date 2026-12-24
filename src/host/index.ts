@@ -22,6 +22,8 @@ import { createSessionNotify } from './plugin/session-notify.ts';
 import { createPetLookup } from './plugin/pet-lookup.ts';
 import { createDownloadReport } from './plugin/download-report.ts';
 import { createWorkStatusBridge } from './plugin/work-status-bridge.ts';
+import { WorkbenchFilesStore } from './workbench-files.ts';
+import { createFileMonitor } from './file-monitor/index.ts';
 import { registerTodoReminders } from './plugin/todo-reminders.ts';
 import {
   DEEPSEEK_OFFICIAL_PROVIDER_ID,
@@ -62,6 +64,7 @@ export function apply(ctx: any): void {
     log,
     configPaths,
     thumbUserRoot,
+    standalone,
     standaloneAiPolicy,
     standaloneAiBalance,
     state,
@@ -107,6 +110,15 @@ export function apply(ctx: any): void {
   const balancePoll = createBalancePoll({ ctx, configPaths, getActivePetId, log, state, standaloneAiBalance });
   const { effectivePetList, balancePeriodSec, whisperPeriodSec, refreshBalance, resolveActivePetId, petDisplayName } =
     balancePoll;
+
+  // 工作台已打开地址：Web 客户端上报、宿主与桌面 Helper 共用它做「已打开」判定。
+  const workbenchFiles = new WorkbenchFilesStore();
+  // 文件监控：选中 AD/KiCad 工程文件 → 写 sections.filePrompt → 两端弹确认框 → /file-prompt/answer 打开。
+  // 只在作为 DSH 工作台插件加载时启用：独立启动没有 sidebarRight.openResource，即使弹窗确认
+  // 也开不出工程文件，还会白白挂全局鼠标钩子。非 Windows 或原生模块缺失时只告警。
+  const fileMonitor = createFileMonitor({
+    configPaths, state, log, resolveActivePetId, workbenchFiles, enabled: !standalone,
+  });
 
   // 待办清单：一份用户级数据（不分宠物），落盘在插件数据根；提醒循环与 /todos 路由共用同一个实例。
   const todos = new TodoStore({ file: join(userRoot, TODO_FILE_NAME), log });
@@ -193,6 +205,8 @@ export function apply(ctx: any): void {
     ...balancePoll,
     ...desktopHelper,
     ...sessionNotify,
+    filePrompt: { answer: fileMonitor.answer, drop: fileMonitor.drop },
+    workbenchFiles,
     ctx,
     todos,
     notes,
@@ -292,7 +306,16 @@ export function apply(ctx: any): void {
     stopHelperAndWait,
     stopWorkStatusFlush,
   });
+  ctx.effect(() => () => {
+    fileMonitor.dispose();
+  });
 
   // 路由就绪后拉起桌面 Helper（Electron 缺失时仅告警，不影响 DSH 与浏览器 overlay）
   startHelper();
+  // 原生鼠标钩子独立于路由：放最后启动，卸载时由上面的 effect 停掉。
+  // 独立启动时 enabled=false，start() 直接返回，不加载 addon、不写 filePrompt、不弹窗。
+  if (standalone) {
+    log.info('[dsh-xiaoqiu] 独立启动：未启用工程文件监控与确认弹窗（需由 DSH 工作台加载）');
+  }
+  fileMonitor.start();
 }
