@@ -82,21 +82,6 @@ export async function handleAssetsRoutes(deps: PetRouteDeps, input: RouteInput):
     return { kind: 'file', file: soundFile, contentType: MIME[ext] ?? 'application/octet-stream' };
   }
 
-  // 表情包帧：/dsh-pet-7340/memes/<id>.png → 包内 assets/memes（00-26，27 张）。
-  // 用户层可覆盖（$DSH_HOME/dsh-pet/memes/），与 sprite 同一种扁平形式。
-  if (scope === 'memes') {
-    const memeRel = restParts.join('/');
-    if (memeRel === '') {
-      return { kind: 'text', status: 400, body: 'dsh-pet: expected /dsh-pet-7340/memes/<id>.png' };
-    }
-    const memeFile =
-      resolveExisting(join(userRoot, 'memes'), memeRel) ??
-      resolveExisting(join(PACKAGE_ROOT, 'assets', 'memes'), memeRel);
-    if (memeFile === undefined) return { kind: 'text', status: 404, body: 'dsh-pet: meme not found' };
-    const ext = memeFile.slice(memeFile.lastIndexOf('.')).toLowerCase();
-    return { kind: 'file', file: memeFile, contentType: MIME[ext] ?? 'application/octet-stream' };
-  }
-
   if (scope !== 'thumb') {
     return { kind: 'text', status: 400, body: 'dsh-pet: expected /dsh-pet-7340/thumb/<petId>/<file>' };
   }

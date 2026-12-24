@@ -9,14 +9,6 @@
 import { join } from 'node:path';
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths';
 import { currentPetDataDir } from '../pet-data-location.ts';
-import { listBalanceProviders, registerBalanceProvider } from '../balance/index.ts';
-import { listCatalog, registerVoiceProvider } from '../voice/registry.ts';
-import { listSpeechCatalog, registerSpeechProvider } from '../voice/speech-registry.ts';
-import {
-  listChatMemoryProviders,
-  registerChatMemoryProvider,
-  resolveChatMemoryProvider,
-} from '../chat-memory-provider.ts';
 import { migrateUserConfig, type ConfigPaths } from '../config.ts';
 import { DesktopPresenceStore } from '../desktop-presence.ts';
 import { createFileLogger, isFileLogger, setDefaultLogger, type FileLogger, type LoggerLike } from '../log-file.ts';
@@ -26,7 +18,6 @@ import { PACKAGE_ROOT } from '../paths.ts';
 import { PlaybackStore } from '../playback.ts';
 import { PollStateStore } from '../state.ts';
 import { WorkStatusStore } from '../work-status.ts';
-import type { StandaloneWhisperPolicy } from '../whisper-policy.ts';
 
 /** 装配期需要的宿主上下文：只有 logger / effect / provide 三处能力。 */
 export interface HostSetupContext {
@@ -36,14 +27,6 @@ export interface HostSetupContext {
   effect(setup: () => (() => void) | void, label: string): void;
   /** 对外提供 Cordis 服务。 */
   provide(name: string, value: unknown): void;
-}
-
-/** 独立模式余额查询要用的服务商与密钥（由 standalone 的 standaloneAi 服务提供）。 */
-export interface StandaloneBalanceAuth {
-  /** 这把密钥所属的服务商 id；空串表示没有服务商。 */
-  provider: string;
-  /** 该服务商那一栏的密钥；空串表示未保存。 */
-  apiKey: string;
 }
 
 /** 装配产物：apply 后续逻辑与路由层共用的对象。 */
@@ -62,14 +45,6 @@ export interface HostSetup {
   readonly thumbUserRoot: string;
   /** 软取宿主可选服务 */
   readonly optionalService: (name: string) => unknown;
-  /** 是否独立启动（standalone CLI / 桌面应用模式），而非作为 DSH 工作台插件加载 */
-  readonly standalone: boolean;
-  /** 独立模式的碎碎念授权策略 */
-  readonly standaloneAiPolicy: () => StandaloneWhisperPolicy | undefined;
-  /** 独立模式的余额凭证；传 provider 取该服务那一栏，缺省取当前服务。DSH 宿主里是 undefined。 */
-  readonly standaloneAiBalance: (provider?: string) => StandaloneBalanceAuth | undefined;
-  /** 独立模式单独保存的 DeepSeek 语音密钥；DSH 模式下为 undefined。 */
-  readonly standaloneDeepseekKey: () => string | undefined;
   /** 轮询快照 */
   readonly state: PollStateStore;
   /** 桌面显示面在线状态（网页端据此让位渲染） */
@@ -130,33 +105,12 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
   /**
    * 软取宿主提供的可选服务（DSH 的 `ctx.get(name, required)` 语义：缺失返回 undefined，不抛）。
    *
-   * 不能直接读 `ctx.xxx`：DSH 的 ctx 是严格 getter，读未写进 inject 的服务会抛异常而非返回 undefined
-   * ——独立模式独有的 standaloneAi / shutdownApp 都没进 inject，裸读会让碎碎念 tick 每拍抛错、
-   * /quit 回 500 而不是 {canQuit:false}。测试里的 fake ctx 没有 get，回落成属性读取即可。
+   * 不能直接读 `ctx.xxx`：DSH 的 ctx 是严格 getter，读未写进 inject 的服务会抛异常而非返回 undefined。
    */
   const optionalService = (name: string): unknown => {
     const get = (ctx as { get?: (n: string, required?: boolean) => unknown }).get;
     if (typeof get === 'function') return get.call(ctx, name, false);
     return (ctx as unknown as Record<string, unknown>)[name];
-  };
-
-  /** 独立模式的碎碎念授权策略（可选能力）：DSH 宿主里是 undefined → 回落到只看 pet.whisperEnabled。 */
-  const standaloneAiPolicy = (): StandaloneWhisperPolicy | undefined =>
-    optionalService('standaloneAi') as StandaloneWhisperPolicy | undefined;
-
-  /** 独立模式的余额凭证（可选能力）：DSH 宿主里是 undefined → 回落到模型服务商与 credential store。
-   *  传 provider 时取该服务那一栏的密钥——余额服务商可以与对话服务商不同。 */
-  const standaloneAiBalance = (provider?: string): StandaloneBalanceAuth | undefined => {
-    const service = optionalService('standaloneAi') as
-      { balanceAuth?: (provider?: string) => StandaloneBalanceAuth } | undefined;
-    return service?.balanceAuth?.(provider);
-  };
-
-  /** 独立模式单独保存的 DeepSeek 语音密钥：对话与语音可以用不同服务商。 */
-  const standaloneDeepseekKey = (): string | undefined => {
-    const service = optionalService('standaloneAi') as { deepseekKey?: () => string } | undefined;
-    const key = service?.deepseekKey?.();
-    return key ? key : undefined;
   };
 
   // 用户主配置（可编辑层）与文件宠物目录；配置读取/合并统一走 readAllConfig（./config）。
@@ -196,33 +150,7 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
   // 注册表写进 S 的 sections.menu；点击事件不进 S——它是触发不是状态，走 /menu/events 读取即消费。
   const menuRegistry = new MenuRegistry();
 
-  // 对外 Cordis 服务（宿主半侧）：与页面侧的 petApi7340 同名，但分属两个容器，互不可见也互不覆盖。
-  // 只暴露 register（返回注销函数，配合 ctx.effect 在卸载时自动清理）与 list（服务商目录：
-  // 设置页下拉与排障共用），不暴露 unregister：注销走返回值，避免任何插件都能注销别人的 provider。
-  ctx.provide('petApi7340', {
-    balance: {
-      register: registerBalanceProvider,
-      list: listBalanceProviders,
-    },
-    // 语音：第三方注册自己的合成实现，非空时合成走它、空则走内置 edge。
-    // 同样只给 register（返回 disposer）与 list，不给 unregister。
-    voice: {
-      register: registerVoiceProvider,
-      list: listCatalog,
-    },
-    // 识别：与合成对称的一槽；注册后 /voice/hear 只走它，不再看宿主自带的 speechToText。
-    speech: {
-      register: registerSpeechProvider,
-      list: listSpeechCatalog,
-    },
-    // 记忆：第三方注册自己的对话实现（多槽）；register 交实现进来，resolve 把已注册的实现取出去
-    // ——一个实现据此能复用内置 powercontext 的召回；注销走 register 的返回值。
-    memory: {
-      register: registerChatMemoryProvider,
-      list: listChatMemoryProviders,
-      resolve: resolveChatMemoryProvider,
-    },
-  });
+  ctx.provide('petApi7340', {});
 
   // 播放记录表（issue #122 第 3 项）：由渲染端上报驱动的状态机 + 等待者。
   // 与 S 无关：播放记录是 per-caller 资源（只有发起那次点播的调用方关心、有生命周期），
@@ -247,19 +175,6 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
   /** 推进外部写入序号并返回新值：每发生一次外部写入前进一拍，前端据此判断是否新的一次写入。 */
   const nextExternalWorkSeq = (): number => (externalWorkSeq += 1);
 
-  /**
-   * 是否独立启动（standalone CLI / 桌面应用模式），而非作为 DSH 工作台插件加载。
-   *
-   * 独立模式独有 standaloneAi / shutdownApp 两项替身服务（两者都不在 inject 里），
-   * 桌面应用模式还有 DSH_PET_APP_MODE=1；DSH 工作台加载时三者都不存在。
-   * 文件监控依赖工作台的 sidebarRight.openResource 才能打开 AD / KiCad 文件，
-   * 独立启动时没有这个能力，因此据此只在工作台加载时启用监控与确认弹窗。
-   */
-  const standalone =
-    process.env.DSH_PET_APP_MODE === '1' ||
-    optionalService('standaloneAi') !== undefined ||
-    optionalService('shutdownApp') !== undefined;
-
   return {
     userRoot,
     log,
@@ -268,10 +183,6 @@ export function createHostSetup(ctx: HostSetupContext): HostSetup {
     petConfigDir,
     thumbUserRoot,
     optionalService,
-    standalone,
-    standaloneAiPolicy,
-    standaloneAiBalance,
-    standaloneDeepseekKey,
     state,
     desktopPresence,
     menuRegistry,

@@ -9,6 +9,7 @@
 
 Object.assign(PetSprite.prototype, {
   onPointerDown(e) {
+    document.title = 'PDOWN-' + Date.now();
     // 只认左键：右键进入拖拽判定会与右键菜单打架
     if (e.button !== 0) return;
     // 占用锁：用户点了或拖了这只宠物 = 用户接管，立刻撤掉第三方占用。这是唯一一处「渲染端 → 宿主」
@@ -182,7 +183,23 @@ Object.assign(PetSprite.prototype, {
       this.dragTrail = [];
       // 释放后的最终窗口位置：冒烟断言「释放不位移」用
       window.__dshPetDebug.lastDragRelease = { x: this.pos.x, y: this.pos.y };
+    } else {
+      // 不是拖拽 = 点击：直接执行点击动作（不依赖 click 事件）
+      this.handleClick(e);
     }
+  },
+
+  handleClick(e) {
+    if (this.pressScoreFired) {
+      this.pressScoreFired = false;
+      return;
+    }
+    this.stopThrow();
+    this.stopMove();
+    // 点击音效与 Q 弹
+    playClickSound();
+    const front = this.atlasMedia || this.spriteEl || document.querySelector('.dsh-pet-sprite');
+    if (front) this.startSquash(front);
   },
 
   /**
@@ -335,8 +352,9 @@ Object.assign(PetSprite.prototype, {
   },
 
   onClick(e) {
+    document.title = 'CLICK-' + Date.now();
     const d = this.dragState;
-    if (d.active || d.dragging || this.justDragged) return;
+    if (d.active || d.dragging || this.justDragged) { console.log('[dsh-pet] onClick blocked: drag'); return; }
     // Ctrl（macOS 为 Cmd）+ 左键 = 呼出 DSH：与菜单首项同一动作，只是快捷键——
     // 不播点击动画、也不参与积分，避免「摸一下宠物」变成「开窗口」。
     if (isOpenShortcut(e)) {
@@ -350,6 +368,7 @@ Object.assign(PetSprite.prototype, {
     }
     // 积分判定已在 onPointerDown（按下即触发）完成：已触发过就只收手停住，不再播普通点击动画
     if (this.pressScoreFired) {
+      console.log('[dsh-pet] onClick blocked: pressScoreFired');
       this.pressScoreFired = false;
       this.stopThrow();
       this.stopMove();
@@ -377,34 +396,41 @@ Object.assign(PetSprite.prototype, {
     }
     // 点击音效与浏览器同位置：放在「按下已触发积分」的早退之后、点击动画判断之前
     playClickSound();
-    // 弹表情浮层：按 pet.expressionId 选图（0-26 或 'random'/undefined=随机），1 秒后消失。
-    // 独立于 sprite 的 clicks 动画（不占动画槽，纯视觉反馈）。
-    this.showExpression();
-    if (!this.animations.clicks.length) return;
-    this.pendingSquash = true; // 等新点击动画切到前台后 Q 弹（压新首帧，与浏览器一致）
-    this.playOnce(S.pick(this.animations.clicks));
+    // 只播 Q 弹，不切换动画行（避免新表情行导致渲染问题）
+    const front = this.spriteEl || document.querySelector('.dsh-pet-sprite');
+    if (front) this.startSquash(front);
   },
 
-  /** 整图切换表情：sprite 容器隐藏，表情图全屏覆盖 1 秒后切回。 */
+  /** 脸部叠层表情：只贴脸部区域（眼睛/嘴巴变形），身体不动，1 秒后淡出。 */
   showExpression() {
-    const cfg = this.pet.expressionId;
-    let id;
-    if (typeof cfg === 'number' && cfg >= 0 && cfg <= 26) {
-      id = cfg;
-    } else {
-      id = Math.floor(Math.random() * 27); // 'random' / undefined = 随机
-    }
-    const url = BASE + '/memes/' + String(id).padStart(2, '0') + '.png';
-    // 隐藏 sprite 容器，显示表情图
-    this.el.style.visibility = 'hidden';
+    // 随机选一种表情：happy / surprised / sad
+    const faces = ['face_happy', 'face_surprised', 'face_sad'];
+    const face = faces[Math.floor(Math.random() * faces.length)];
+    const url = BASE + '/sprite/' + face + '.png';
+    // 脸部区域在单帧内的位置：x=59-106, y=26-57（按 160x160 帧算）
+    // 留出边距：x=55, y=22, w=55, h=45
+    const spec = this.spriteSpec;
+    if (!spec) return;
+    const frameW = spec.frameWidth || 160;
+    const frameH = spec.frameHeight || 160;
+    // 脸部在 sprite 内的位置（百分比）
+    const faceX = (55 / frameW) * 100;
+    const faceY = (22 / frameH) * 100;
+    const faceW = 55;
+    const faceH = 45;
     this.expression.style.backgroundImage = 'url(' + url + ')';
+    this.expression.style.backgroundSize = 'contain';
+    this.expression.style.backgroundPosition = 'center';
+    this.expression.style.left = faceX + '%';
+    this.expression.style.top = faceY + '%';
+    this.expression.style.width = (faceW / frameW * 100) + '%';
+    this.expression.style.height = (faceH / frameH * 100) + '%';
     this.expression.style.display = 'block';
     this.expression.style.opacity = '1';
     if (this.expressionTimer) window.clearTimeout(this.expressionTimer);
     this.expressionTimer = window.setTimeout(() => {
       this.expression.style.opacity = '0';
       this.expression.style.display = 'none';
-      this.el.style.visibility = 'visible';
       this.expressionTimer = null;
     }, 1000);
   },

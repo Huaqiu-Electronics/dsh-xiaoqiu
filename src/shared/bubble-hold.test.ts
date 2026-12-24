@@ -89,7 +89,7 @@ describe('reduceBubbleHold —— 跟着语音挂起与收尾', () => {
 
 describe('utteranceToHold —— 语音事件翻成收起计划', () => {
   test('开始：翻成 hold，气泡从默认时长延到上限', () => {
-    const hold = utteranceToHold({ kind: 'start', seq: 7, text: '一句要念很久的话' });
+    const hold = utteranceToHold({ kind: 'start', seq: 7 });
     assert.deepEqual(hold, { kind: 'hold', seq: 7 }, 'start 必须落到 hold，否则气泡仍是 show 的默认时长');
     assert.deepEqual(reduceBubbleHold(shown(), hold), {
       delayMs: BUBBLE_HOLD_MAX_MS,
@@ -99,8 +99,8 @@ describe('utteranceToHold —— 语音事件翻成收起计划', () => {
   });
 
   test('结束：翻成 release，同一句接上就留尾巴', () => {
-    const started = utteranceToHold({ kind: 'start', seq: 7, text: '一句要念很久的话' });
-    const ended = utteranceToHold({ kind: 'end', seq: 7, text: '一句要念很久的话' });
+    const started = utteranceToHold({ kind: 'start', seq: 7 });
+    const ended = utteranceToHold({ kind: 'end', seq: 7 });
     assert.deepEqual(ended, { kind: 'release', seq: 7 });
     assert.deepEqual(reduceBubbleHold(reduceBubbleHold(shown(), started), ended), {
       delayMs: BUBBLE_HOLD_TAIL_MS,

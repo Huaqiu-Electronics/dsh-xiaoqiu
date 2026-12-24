@@ -7,7 +7,33 @@
  * @module dsh-pet/src/client/settings/avatar-upload
  */
 import { ROUTE_PATH } from '../../shared/constants.ts';
-import { bytesToBase64, loadImage } from '../../shared/chat/encode.ts';
+
+/** 把二进制转成 base64 字符串。 */
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const len = bytes.byteLength;
+  for (let i = 0; i < len; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+/** 异步读取图片元素。 */
+function loadImage(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('无法读取图片内容'));
+    };
+    img.src = url;
+  });
+}
 
 /** 头像长边上限（px）：聊天面板按 28px 显示，512 足够清晰，再大只是白占请求体。 */
 export const AVATAR_MAX_SIDE_PX = 512;

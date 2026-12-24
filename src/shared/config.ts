@@ -8,7 +8,6 @@
 import type {
   Animations,
   FontConfig,
-  ModelSelection,
   Pet,
   PetDisplay,
   PhysicsParams,
@@ -51,7 +50,6 @@ export function flattenConfigPets(merged: Record<string, Record<string, unknown>
         // 一级菜单选显：与 animations 同一类条目级字段，两端拼菜单时都要读它。
         menu: conf.menu as readonly string[] | undefined,
         animationWeights: conf.animationWeights as Weights | undefined,
-        eventsRefreshSec: conf.eventsRefreshSec as Record<string, number> | undefined,
         physics: conf.physics as PhysicsParams | undefined,
         font: conf.font as FontConfig | undefined,
         confineToScreen: conf.confineToScreen as boolean | undefined,
@@ -61,12 +59,7 @@ export function flattenConfigPets(merged: Record<string, Record<string, unknown>
         sleepStartTexts: conf.sleepStartTexts as string[] | undefined,
         sleepEndTexts: conf.sleepEndTexts as string[] | undefined,
         sleepRefuseTexts: conf.sleepRefuseTexts as string[] | undefined,
-        whisperModel: conf.whisperModel as ModelSelection | undefined,
-        chatModel: conf.chatModel as ModelSelection | undefined,
-        // 对话动作联动开关：条目级字段，多实例共享所属条目那一份。
-        chatAnimationEnabled: conf.chatAnimationEnabled as boolean | undefined,
-        // 笔记面板缩放：面板尺寸由这一项决定，桌面端算窗口上边距时也要读它，所以必须拍平出来。
-        notePanelScale: conf.notePanelScale as number | undefined,
+        clickBubbles: conf.clickBubbles as string[] | undefined,
         assetRoot: entry,
         extra: entry !== 'main',
       });

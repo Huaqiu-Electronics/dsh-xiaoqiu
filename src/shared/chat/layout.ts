@@ -1,4 +1,4 @@
-/** 对话弹窗的纯布局计算（桌面和网页共用，不依赖 DOM）。 */
+/** 对话/提示弹窗的纯布局计算（桌面和网页共用，不依赖 DOM）。 */
 export interface ChatAnchor {
   x: number;
   y: number;

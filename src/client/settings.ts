@@ -5,7 +5,6 @@
  * 保存与同步都全量写用户层，再把宿主返回的成品交给容器重渲染——两条路都无需刷新页面。
  * @module dsh-pet/src/client/settings
  */
-import { ROUTE_PATH } from '../shared/constants.ts';
 import { avatarUrl } from '../shared/avatar.ts';
 import { DEFAULT_FONT } from '../shared/fonts.ts';
 import type { MemoryConfig } from '../shared/memory.ts';
@@ -23,8 +22,6 @@ import { makeFontCard } from './settings/font-card.ts';
 import { makeGlobalCard, type GlobalFlagKey, type GlobalFlags } from './settings/global-card.ts';
 import { makeMenuCard } from './settings/menu-card.ts';
 import { makeLoadStatus } from './settings/load-status.ts';
-import { makeMemoryCard } from './settings/memory-card.ts';
-import { makeBalanceCard } from './settings/balance-card.ts';
 import {
   makeModelCard,
   type ChatFlagKey,
@@ -35,7 +32,6 @@ import {
 import { makeMobileCard } from './settings/mobile-card.ts';
 import { makeMotionCard } from './settings/motion-card.ts';
 import { makeModelPicker } from './settings/picker/index.ts';
-import { makeVoicePicker } from './settings/picker/voice-picker.ts';
 import { runNotificationTest } from './settings/notify-test.ts';
 import { makeKindTabs } from './settings/kind-tabs.ts';
 import { makePathsCards } from './settings/paths-cards.ts';
@@ -53,7 +49,6 @@ import { useConfigLoad } from './settings/config/index.ts';
 import { usePetList } from './settings/use-pet-list.ts';
 import { useRemoteData } from './settings/use-remote-data.ts';
 import { makeUiKit } from './settings/ui.ts';
-import { makeVoiceCard, type VoiceCardDefaults, type VoiceOption } from './settings/voice-card.ts';
 import { DEFAULT_WEIGHTS } from '../shared/weights.ts';
 
 // 字典与桥的真源都在 settings/ 里：宿主的 locale 注册、容器与测试夹具都经这里取，不各自深路径引用。
@@ -83,16 +78,12 @@ export function makePetConfigSection(
   // 卡片在 settings/ 里各自成文件，这里只造一次实例：组件类型必须跨渲染稳定，
   // 否则选择器的浮层状态（打开 / 搜索词 / 高亮）每次渲染都会丢。
   const ModelPicker = makeModelPicker({ h, useState, useEffect, useRef, t });
-  const VoicePicker = makeVoicePicker({ h, useState, useEffect, useRef });
   const PetTabs = makePetTabs({ h, t });
   const KindTabs = makeKindTabs({ h, t });
   const PetCard = makePetCard(rt);
   const GlobalCard = makeGlobalCard(rt);
   const MenuCard = makeMenuCard(rt);
   const EnvironmentCard = makeEnvironmentCard(rt);
-  const MemoryCard = makeMemoryCard(rt);
-  const BalanceCard = makeBalanceCard(rt);
-  const VoiceCard = makeVoiceCard(rt, VoicePicker);
   const FontCard = makeFontCard(rt);
   const ModelCard = makeModelCard(rt, ModelPicker);
   const PhysicsCard = makePhysicsCard(rt);
@@ -141,74 +132,6 @@ export function makePetConfigSection(
     // 说明气泡：挂 body 摆位（伪元素会被窗口边缘与滚动容器裁掉），随页面卸载一起拆。
     useEffect(() => attachTipLayer(), []);
 
-    // 音色列表：与配置无关的一次性拉取，失败留空即可（下拉会只显示当前值）。
-    // 宿主按 provider 分组返回；这里拍平成一维并带上组名，由下拉渲染成 optgroup 式的分隔标题。
-    useEffect(() => {
-      let alive = true;
-      void fetch(ROUTE_PATH + '/voice/voices')
-        .then((response) => (response.ok ? response.json() : null))
-        .then((body: { providers?: { name?: string; voices?: VoiceOption[] }[] } | null) => {
-          if (!alive || !body || !Array.isArray(body.providers)) return;
-          setVoiceOptions(
-            body.providers.flatMap((group) =>
-              (Array.isArray(group.voices) ? group.voices : []).map((voice) => ({
-                ...voice,
-                ...(group.name === undefined ? {} : { providerName: group.name }),
-              })),
-            ),
-          );
-        })
-        .catch(() => undefined);
-      return () => {
-        alive = false;
-      };
-    }, []);
-
-    // 识别实现列表：与音色列表同构的一次性拉取，失败留空即可。
-    useEffect(() => {
-      let alive = true;
-      void fetch(ROUTE_PATH + '/voice/hear-providers')
-        .then((response) => (response.ok ? response.json() : null))
-        .then((body: { providers?: { id: string; name: string }[] } | null) => {
-          if (!alive || !body || !Array.isArray(body.providers)) return;
-          setSpeechProviders(body.providers);
-        })
-        .catch(() => undefined);
-      return () => {
-        alive = false;
-      };
-    }, []);
-
-    // 记忆实现列表：同样一次性拉取，选项来自宿主注册表，不在前端硬编码 id。
-    useEffect(() => {
-      let alive = true;
-      void fetch(ROUTE_PATH + '/memory/providers')
-        .then((response) => (response.ok ? response.json() : null))
-        .then((body: { providers?: { id: string; name: string }[] } | null) => {
-          if (!alive || !body || !Array.isArray(body.providers)) return;
-          setMemoryProviders(body.providers);
-        })
-        .catch(() => undefined);
-      return () => {
-        alive = false;
-      };
-    }, []);
-
-    // 余额服务商列表：与记忆实现同构的一次性拉取，选项来自宿主注册表，不在前端硬编码 id。
-    useEffect(() => {
-      let alive = true;
-      void fetch(ROUTE_PATH + '/balance/providers')
-        .then((response) => (response.ok ? response.json() : null))
-        .then((body: { providers?: { id: string; name: string }[] } | null) => {
-          if (!alive || !body || !Array.isArray(body.providers)) return;
-          setBalanceProviders(body.providers);
-        })
-        .catch(() => undefined);
-      return () => {
-        alive = false;
-      };
-    }, []);
-
     // 系统通知总开关：与其余全局开关同构，切换只改本地状态、随「保存」整包写入。
     // 不做即时写入：PUT /config 会重启桌面 Helper，全部桌面宠物窗口重建（拖拽落点清空、宠物跳回角落）。
     // 引擎重读放在保存成功后（persist 里调 reloadNotifications），保存后即时生效、无需刷新。
@@ -229,33 +152,13 @@ export function makePetConfigSection(
     const [confineScreen, setConfineScreen] = useState(false);
     // 系统托盘开关（全局）：随「保存」一起提交；宿主半侧据此决定建不建托盘、没桌面宠物时还值不值得常驻 Helper。
     const [trayEnabled, setTrayEnabled] = useState(true);
-    // 语音播报开关与音色（全局默认）：随「保存」整包写入；音色初值留空，加载后由成品值覆盖。
-    const [voiceEnabled, setVoiceEnabled] = useState(false);
-    // 不在前端写默认音色：空串表示「还没拿到成品值」，保存时这一项不提交，免得用本地猜的 id 覆盖配置
-    const [voiceName, setVoiceName] = useState('');
-    // 播放音量（全局系数 0–1）：初值 1 是内置默认（最大音量），加载后由成品值覆盖。
-    const [voiceVolume, setVoiceVolume] = useState(1);
-    // 另外三类语音开关（周期碎碎念 / 待办提醒 / 工作状态播报）：与语音播报平级，初值 false 是内置默认。
-    const [voiceWhisperEnabled, setVoiceWhisperEnabled] = useState(false);
-    const [voiceTodoEnabled, setVoiceTodoEnabled] = useState(false);
-    const [voiceNotifyEnabled, setVoiceNotifyEnabled] = useState(false);
-    // 可选音色：来自宿主 /voice/voices，拉不到就留空——下拉只显示当前值，绝不硬编码音色 id。
-    const [voiceOptions, setVoiceOptions] = useState<VoiceOption[]>([]);
-    // 语音识别实现：请求没带 provider 时用它；空串表示「还没拿到成品值」，保存时该项不提交。
-    const [speechProvider, setSpeechProvider] = useState('');
-    // 可选识别实现：来自宿主 /voice/hear-providers，拉不到就留空（下拉只显示当前值）。
-    const [speechProviders, setSpeechProviders] = useState<{ id: string; name: string }[]>([]);
     // 长期记忆段（全局默认）：provider 为空 = 还没拿到成品值，保存时整段不提交。
     const [memory, setMemory] = useState<MemoryConfig>({
       provider: '',
       powercontext: { endpoint: '', token: '', optimizeQuery: false },
     });
-    // 可选记忆实现：来自宿主 /memory/providers，拉不到就留空。
-    const [memoryProviders, setMemoryProviders] = useState<{ id: string; name: string }[]>([]);
     // 余额服务商（全局，只读 main）：空串 = 跟随当前对话服务商，是有效值，所以总是提交。
     const [balanceProvider, setBalanceProvider] = useState('');
-    // 可选余额服务商：来自宿主 /balance/providers，拉不到就只剩「跟随」一项。
-    const [balanceProviders, setBalanceProviders] = useState<{ id: string; name: string }[]>([]);
     // 天气城市覆盖（全局，只读 main）：空串是有效值 = 跟随 IP 自动定位，所以初值就是空串。
     const [environmentCity, setEnvironmentCity] = useState('');
     // 物理参数（全局）：只改本地状态，随「保存」整包写入；初值仅占位，成品加载成功后才允许编辑与保存。
@@ -293,13 +196,6 @@ export function makePetConfigSection(
         if (patch.chatAnimationEnabled !== undefined) setChatAnimation(patch.chatAnimationEnabled);
         if (patch.confineToScreen !== undefined) setConfineScreen(patch.confineToScreen);
         if (patch.trayEnabled !== undefined) setTrayEnabled(patch.trayEnabled);
-        if (patch.voiceEnabled !== undefined) setVoiceEnabled(patch.voiceEnabled);
-        if (patch.voiceName !== undefined) setVoiceName(patch.voiceName);
-        if (patch.voiceVolume !== undefined) setVoiceVolume(patch.voiceVolume);
-        if (patch.voiceWhisperEnabled !== undefined) setVoiceWhisperEnabled(patch.voiceWhisperEnabled);
-        if (patch.voiceTodoEnabled !== undefined) setVoiceTodoEnabled(patch.voiceTodoEnabled);
-        if (patch.voiceNotifyEnabled !== undefined) setVoiceNotifyEnabled(patch.voiceNotifyEnabled);
-        if (patch.speechProvider !== undefined) setSpeechProvider(patch.speechProvider);
         if (patch.balanceProvider !== undefined) setBalanceProvider(patch.balanceProvider);
         if (patch.memory !== undefined) setMemory(patch.memory);
         if (patch.environmentCity !== undefined) setEnvironmentCity(patch.environmentCity);
@@ -393,12 +289,6 @@ export function makePetConfigSection(
     const patchFont = (patch: Partial<FontConfig>): void => setFont((current) => ({ ...current, ...patch }));
     const patchPhysics = (patch: Partial<PhysicsParams>): void => setPhysics((current) => ({ ...current, ...patch }));
 
-    /** 记忆段的两个子对象（实现选择 + PowerContext 参数）共用一份状态，按字段打补丁。 */
-    const patchMemory = (patch: Partial<MemoryConfig>): void => setMemory((current) => ({ ...current, ...patch }));
-    /** PowerContext 的子键补丁：只换 powercontext 那一层，provider 不动。 */
-    const patchPowerContext = (patch: Partial<MemoryConfig['powercontext']>): void =>
-      setMemory((current) => ({ ...current, powercontext: { ...current.powercontext, ...patch } }));
-
     /** 两个模型字段各有一份状态，卡片只回传键名。 */
     const setModel = (key: ModelFieldKey, value: ModelSelection): void => {
       if (key === 'whisperModel') setWhisperModel(value);
@@ -420,15 +310,6 @@ export function makePetConfigSection(
         chatAnimationEnabled: chatAnimation,
         confineToScreen: confineScreen,
         trayEnabled,
-        voiceEnabled,
-        // 空串 = 还没加载到成品值：不提交，免得用一个本地猜的音色覆盖配置
-        ...(voiceName === '' ? {} : { voiceName }),
-        voiceVolume,
-        voiceWhisperEnabled,
-        voiceTodoEnabled,
-        voiceNotifyEnabled,
-        // 空串 = 还没加载到成品值：不提交，免得用一个本地猜的识别实现覆盖配置
-        ...(speechProvider === '' ? {} : { speechProvider }),
         // 余额服务商与上面两项不同：空串是有效值（= 跟随当前对话服务商），必须照常提交
         balanceProvider,
         // 记忆实现与参数整段提交；provider 或地址为空 = 还没加载到成品值，不提交，免得覆盖配置
@@ -493,30 +374,6 @@ export function makePetConfigSection(
       }, next);
     };
 
-    // 语音播报卡：卡里的字段名与配置字段不同名，逐项摊开。
-    const resetVoice = (next: VoiceCardDefaults): void => {
-      resetCard(
-        () => {
-          setVoiceEnabled(next.enabled);
-          setVoiceName(next.voiceName);
-          setVoiceVolume(next.volume);
-          setVoiceWhisperEnabled(next.whisperEnabled);
-          setVoiceTodoEnabled(next.todoEnabled);
-          setVoiceNotifyEnabled(next.notifyEnabled);
-          setSpeechProvider(next.speechProvider);
-        },
-        {
-          voiceEnabled: next.enabled,
-          voiceName: next.voiceName,
-          voiceVolume: next.volume,
-          voiceWhisperEnabled: next.whisperEnabled,
-          voiceTodoEnabled: next.todoEnabled,
-          voiceNotifyEnabled: next.notifyEnabled,
-          speechProvider: next.speechProvider,
-        },
-      );
-    };
-
     // 外观与字体卡
     const resetFont = (next: FontConfig): void => resetCard(() => setFont(next), { font: next });
 
@@ -537,9 +394,6 @@ export function makePetConfigSection(
         },
       );
     };
-
-    // 长期记忆卡
-    const resetMemory = (next: MemoryConfig): void => resetCard(() => setMemory(next), { memory: next });
 
     // 物理卡与移动端效果卡共用 physics 段：各自只带自己那几个键，合进当前值再保存。
     const resetPhysics = (patch: Partial<PhysicsParams>): void => {
@@ -589,18 +443,6 @@ export function makePetConfigSection(
             automationSilent: defaults.automationSilent ?? globalFlags.automationSilent,
             confineToScreen: defaults.confineToScreen ?? globalFlags.confineToScreen,
             trayEnabled: defaults.trayEnabled ?? globalFlags.trayEnabled,
-          };
-    const defaultsVoice: VoiceCardDefaults | null =
-      defaults === null
-        ? null
-        : {
-            enabled: defaults.voiceEnabled ?? voiceEnabled,
-            voiceName: defaults.voiceName ?? voiceName,
-            volume: defaults.voiceVolume ?? voiceVolume,
-            whisperEnabled: defaults.voiceWhisperEnabled ?? voiceWhisperEnabled,
-            todoEnabled: defaults.voiceTodoEnabled ?? voiceTodoEnabled,
-            notifyEnabled: defaults.voiceNotifyEnabled ?? voiceNotifyEnabled,
-            speechProvider: defaults.speechProvider ?? speechProvider,
           };
     const defaultsModel: ModelCardDefaults | null =
       defaults === null
@@ -654,27 +496,6 @@ export function makePetConfigSection(
           defaults: defaultsGlobal,
           onReset: resetGlobal,
         }),
-        h(VoiceCard, {
-          busy,
-          enabled: voiceEnabled,
-          voiceName,
-          volume: voiceVolume,
-          voices: voiceOptions,
-          whisperEnabled: voiceWhisperEnabled,
-          todoEnabled: voiceTodoEnabled,
-          notifyEnabled: voiceNotifyEnabled,
-          speechProvider,
-          speechProviders,
-          onSpeechProviderChange: setSpeechProvider,
-          onToggle: setVoiceEnabled,
-          onVoiceChange: setVoiceName,
-          onVolumeChange: setVoiceVolume,
-          onWhisperToggle: setVoiceWhisperEnabled,
-          onTodoToggle: setVoiceTodoEnabled,
-          onNotifyToggle: setVoiceNotifyEnabled,
-          defaults: defaultsVoice,
-          onReset: resetVoice,
-        }),
         h(FontCard, {
           busy,
           font,
@@ -697,22 +518,6 @@ export function makePetConfigSection(
           onFlagChange: setChatFlag,
           defaults: defaultsModel,
           onReset: resetModel,
-        }),
-        h(MemoryCard, {
-          busy,
-          provider: memory.provider,
-          providers: memoryProviders,
-          onProviderChange: (provider: string) => patchMemory({ provider }),
-          powercontext: memory.powercontext,
-          onPowerContextChange: patchPowerContext,
-          defaults: defaults?.memory ?? null,
-          onReset: resetMemory,
-        }),
-        h(BalanceCard, {
-          busy,
-          provider: balanceProvider,
-          providers: balanceProviders,
-          onProviderChange: setBalanceProvider,
         }),
         h(PhysicsCard, {
           busy,

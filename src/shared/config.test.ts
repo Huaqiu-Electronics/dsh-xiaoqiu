@@ -28,13 +28,9 @@ import type { Pet } from './types.ts';
 const ENTRY_FIELDS: Array<keyof Pet> = [
   'animations',
   'animationWeights',
-  'eventsRefreshSec',
   'physics',
   'confineToScreen',
   'workStatusTexts',
-  'whisperModel',
-  'chatModel',
-  'chatAnimationEnabled',
 ];
 
 /** 包内文件源码（守卫用；相对 src/shared/ 解析） */

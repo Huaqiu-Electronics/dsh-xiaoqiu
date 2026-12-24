@@ -167,9 +167,6 @@ export interface Pet {
   animations?: Animations;
   /** 条目级：静态版形象（精灵图集）。写了就不再请求 webm 动画素材；见 {@link SpriteSpec}。 */
   sprite?: SpriteSpec;
-  /** 点击回应表情：0-26 对应 assets/memes/<id>.png；'random' 或 undefined = 每次随机。
-   *  不配置（缺省）= 随机，用户可在设置页锁定一个固定表情。 */
-  expressionId?: number | 'random';
   animationWeights?: Weights;
   /** 一级右键菜单的选显与顺序：列出即显示、数组顺序即显示顺序，未列出的不显示。
    *  键取叶子的 `action`（如 chat / whisper）或一级分支的 id（anim / display / more）。
@@ -186,6 +183,8 @@ export interface Pet {
   confineToScreen?: boolean;
   /** 条目级：睡觉期间被手动打扰时弹的拒绝台词（非空字符串数组，随机挑一句）。 */
   sleepRefuseTexts?: string[];
+  /** 条目级：点击宠物时弹的预设气泡文案（非空字符串数组，随机挑一句；不调任何模型）。 */
+  clickBubbles?: string[];
   /** 条目级：入睡时弹的台词（播「开始」时随机挑一句）。 */
   sleepStartTexts?: string[];
   /** 条目级：醒来时弹的台词（播「起来」时随机挑一句）。 */

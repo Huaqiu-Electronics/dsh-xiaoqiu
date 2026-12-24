@@ -17,9 +17,7 @@ import assert from 'node:assert/strict';
 import {
   flattenCounters,
   readAnim,
-  readBalance,
   readDesktopPresence,
-  readEnv,
   readPosition,
   readSay,
   readSleep,
@@ -107,8 +105,8 @@ describe('takeChanged —— counter 变了才算变化', () => {
 });
 
 describe('resolveLeafPath —— 路径解析成落点（分发规则的唯一口径）', () => {
-  test('sections 的六个叶子各自解析成落点', () => {
-    for (const name of ['config', 'balance', 'workStatus', 'notify', 'menu', 'focusSession'] as const) {
+  test('sections 的叶子各自解析成落点', () => {
+    for (const name of ['config', 'workStatus', 'notify', 'menu', 'focusSession'] as const) {
       assert.deepEqual(resolveLeafPath('sections.' + name), { where: 'section', name });
     }
   });
@@ -141,80 +139,6 @@ describe('resolveLeafPath —— 路径解析成落点（分发规则的唯一�
     assert.equal(resolveLeafPath('counter'), null);
     assert.equal(resolveLeafPath('sectionsx.config'), null);
     assert.equal(resolveLeafPath('pet.main.say'), null);
-  });
-});
-
-describe('readBalance —— 余额叶子 → 客户端视图', () => {
-  test('money：raw.data 摊平到视图顶层（含多币种钱包与峰谷装饰）', () => {
-    const hit = readBalance({
-      counter: 1,
-      data: {
-        ok: true,
-        provider: 'deepseek',
-        shape: 'money',
-        data: {
-          wallets: [{ currency: 'CNY', total: '10.00', granted: '0.00', toppedUp: '10.00', fullBalance: '20' }],
-          tier: 'idle',
-        },
-      },
-    });
-    assert.deepEqual(hit, {
-      state: {
-        provider: 'deepseek',
-        shape: 'money',
-        ok: true,
-        wallets: [{ currency: 'CNY', total: '10.00', granted: '0.00', toppedUp: '10.00', fullBalance: '20' }],
-        tier: 'idle',
-      },
-      manual: false,
-    });
-  });
-
-  test('windows：三窗口用量是数字才认，非数字 → null（不把 NaN 送进展示层）', () => {
-    const good = readBalance({
-      counter: 1,
-      data: { ok: true, provider: 'opencode', shape: 'windows', data: { rolling: 1, weekly: 2, monthly: 3 } },
-    });
-    assert.equal(good?.state.ok, true);
-    const bad = readBalance({
-      counter: 1,
-      data: { ok: true, provider: 'opencode', shape: 'windows', data: { rolling: 'x', weekly: 2, monthly: 3 } },
-    });
-    assert.equal(bad, null);
-  });
-
-  test('不可用：reason 原样保留，非法 reason 归一成 fetch-error', () => {
-    const hit = readBalance({ counter: 1, data: { ok: false, provider: 'p', reason: 'credential-missing' } });
-    assert.deepEqual(hit?.state, { provider: 'p', ok: false, reason: 'credential-missing', message: undefined });
-    const weird = readBalance({ counter: 1, data: { ok: false, provider: 'p', reason: '???' } });
-    assert.equal(weird?.state.ok === false && weird.state.reason, 'fetch-error');
-  });
-
-  test('manual 标记：host 标的 true 才算手动触发（决定"不可用时要不要必弹"）', () => {
-    const manual = readBalance({ counter: 1, data: { ok: false, provider: 'p', reason: 'unsupported', manual: true } });
-    assert.equal(manual?.manual, true);
-    const auto = readBalance({ counter: 1, data: { ok: false, provider: 'p', reason: 'unsupported' } });
-    assert.equal(auto?.manual, false);
-    const notBool = readBalance({
-      counter: 1,
-      data: { ok: false, provider: 'p', reason: 'unsupported', manual: 'yes' },
-    });
-    assert.equal(notBool?.manual, false, '只有严格 true 才算');
-  });
-
-  test('petId 归属：非空字符串才带出，缺省 / 空串 / 非字符串都不写这个键', () => {
-    const data = { ok: false as const, provider: 'p', reason: 'unsupported' as const };
-    assert.equal(readBalance({ counter: 1, data: { ...data, petId: 'main' } })?.petId, 'main');
-    assert.equal('petId' in (readBalance({ counter: 1, data }) ?? {}), false, '不带归属时不该造这个键');
-    assert.equal(readBalance({ counter: 1, data: { ...data, petId: '' } })?.petId, undefined);
-    assert.equal(readBalance({ counter: 1, data: { ...data, petId: 42 } })?.petId, undefined);
-  });
-
-  test('脏数据 → null（消费端跳过这一拍，不抛）', () => {
-    assert.equal(readBalance({ counter: 1, data: null }), null);
-    assert.equal(readBalance({ counter: 1, data: 'nope' }), null);
-    assert.equal(readBalance({ counter: 1, data: { ok: true, provider: 'p', shape: '未知' } }), null);
-    assert.equal(readBalance({ counter: 1, data: { ok: true, provider: 'p', shape: 'money' } }), null, '缺 data 段');
   });
 });
 
@@ -484,54 +408,5 @@ describe('readDesktopPresence —— 桌面显示面叶子（网页端让位判�
     for (const bad of ['true', 1, {}, { online: 'yes' }]) {
       assert.equal(readDesktopPresence({ counter: 1, data: bad }), false, JSON.stringify(bad));
     }
-  });
-});
-
-describe('readEnv —— 环境叶子解析', () => {
-  /** 一份合法的 env 叶子内容（/environment 带 pet 写入的形状）。 */
-  const DATA = {
-    region: '江西省',
-    city: '南昌市',
-    weather: {
-      city: '南昌',
-      summary: '阴',
-      temperatureC: 12.7,
-      apparentC: 12.5,
-      humidityPercent: 90,
-      windKph: 2.9,
-      code: 3,
-      observedAt: '2026-11-11T21:45',
-    },
-    petId: 'main',
-    ts: 1700000000000,
-  };
-
-  test('完整形态：省市、天气、petId 与时刻原样解析', () => {
-    assert.deepEqual(readEnv({ counter: 1, data: DATA }), DATA);
-  });
-
-  test('没有天气（查不到）：省市仍可用，weather 键不出现', () => {
-    const got = readEnv({ counter: 1, data: { region: '江西省', city: '南昌市', petId: 'main', ts: 1 } });
-    assert.deepEqual(got, { region: '江西省', city: '南昌市', petId: 'main', ts: 1 });
-  });
-
-  test('空串省市被丢弃，不写成空字段', () => {
-    const got = readEnv({ counter: 1, data: { region: '', city: '', petId: 'main', ts: 1 } });
-    assert.deepEqual(got, { petId: 'main', ts: 1 });
-  });
-
-  test('形状非法一律丢弃：缺 petId / petId 空 / ts 非数 / data 为空', () => {
-    assert.equal(readEnv({ counter: 1, data: { ts: 1 } }), null);
-    assert.equal(readEnv({ counter: 1, data: { petId: '', ts: 1 } }), null);
-    assert.equal(readEnv({ counter: 1, data: { petId: 'main', ts: 'now' } }), null);
-    assert.equal(readEnv({ counter: 0, data: null }), null);
-  });
-
-  test('weather 形状坏 → 整拍丢弃，不让半个天气渲染成 0°C', () => {
-    assert.equal(readEnv({ counter: 1, data: { petId: 'main', ts: 1, weather: { city: '南昌' } } }), null);
-    assert.equal(
-      readEnv({ counter: 1, data: { petId: 'main', ts: 1, weather: { ...DATA.weather, temperatureC: '冷' } } }),
-      null,
-    );
   });
 });

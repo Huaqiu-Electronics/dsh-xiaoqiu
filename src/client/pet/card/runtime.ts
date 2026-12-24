@@ -11,9 +11,7 @@ import { ROUTE_PATH } from '../../../shared/constants.ts';
 import { resolveFontPx } from '../../../shared/fonts.ts';
 import { resolvePetSizePx } from '../../../shared/pet-size.ts';
 import { spriteScale } from '../../../shared/sprite.ts';
-import { makeBalanceBubble, makeEnvBubble, makeWhisperBubble } from '../../bubble.ts';
-import { makeTodoBubble } from '../../todo-bubble.ts';
-import { makeNoteBubble } from '../../note-bubble.ts';
+import { makeWhisperBubble } from '../../bubble.ts';
 import { petBridge } from '../../settings.ts';
 import { playClickSound } from '../click-sound.ts';
 import { createMenuActions, type MenuActions } from '../menu-actions.ts';
@@ -42,24 +40,12 @@ import type { PetRuntime } from '../types.ts';
  */
 export function createCardRuntime(rt: PetRuntime) {
   const { h, useEffect, useRef, useState } = rt;
-  /** 余额气泡：数据与显隐由装配根传入。 */
-  const BalanceBubble = makeBalanceBubble({ h, useState, useEffect });
-  /** 环境气泡：按天气码画图标，数据与显隐由装配根传入。 */
-  const EnvBubble = makeEnvBubble({ h });
-  /** 碎碎念气泡：文本与显隐由装配根传入，戳破状态在组件内部。 */
+  /** 说话气泡：文本与显隐由装配根传入，戳破状态在组件内部。 */
   const WhisperBubble = makeWhisperBubble({ h, useState, useEffect, useRef });
-  /** 待办气泡：面板本体挂在自己身上，关闭按钮回调装配根。 */
-  const TodoBubble = makeTodoBubble({ h, useEffect, useRef });
-  /** 笔记气泡：同上，另外要能接收「翻到哪一篇 / 哪条待办」的目标。 */
-  const NoteBubble = makeNoteBubble({ h, useEffect, useRef });
-  /** 五种气泡的单槽：显隐、停留计时与优先级都在这里。 */
+  /** 两种气泡的单槽：显隐、停留计时与优先级都在这里。 */
   const useBubbleSlots = createBubbleSlots(
     { h, useState, useEffect, useRef },
     {
-      balanceBubble: BalanceBubble,
-      envBubble: EnvBubble,
-      noteBubble: NoteBubble,
-      todoBubble: TodoBubble,
       whisperBubble: WhisperBubble,
     },
   );
@@ -73,7 +59,7 @@ export function createCardRuntime(rt: PetRuntime) {
   const useCardEntry = createCardEntry({ useEffect, useRef });
 
   return function useCardRuntime(props: PetCardProps): CardViewProps {
-    const { arena, balance, balanceManual, cfg, env, lock, lockTick, menuItemsRef, sleep, sleepTick, workStatus } =
+    const { arena, cfg, lock, lockTick, menuItemsRef, sleep, sleepTick, workStatus } =
       props;
     const { onFocusSession } = props;
 
@@ -142,13 +128,8 @@ export function createCardRuntime(rt: PetRuntime) {
       // eslint-disable-next-line react-hooks/exhaustive-deps -- setter 稳定，变化原因只有这三个位置字段
     }, [cfg.position.corner, cfg.position.marginX, cfg.position.marginY]);
 
-    // 四种气泡的单槽：显隐、停留计时与优先级都在 bubble-slots，这里只喂视图输入。
+    // 两种气泡的单槽：显隐、停留计时与优先级都在 bubble-slots，这里只喂视图输入。
     const bubbles = useBubbleSlots({
-      balance,
-      balanceEnabled: cfg.balanceEnabled,
-      balanceManual,
-      env: env ?? null,
-      notePanelScale: cfg.notePanelScale,
       workStatusEnabled: cfg.workStatusEnabled,
       workTerminal: workStatus?.state === 'success' || workStatus?.state === 'error',
       workSessionId: workStatus?.sessionId ?? null,
@@ -207,12 +188,8 @@ export function createCardRuntime(rt: PetRuntime) {
       menuItemsRef,
       motion,
       runMenuAction: (leaf, playbackId, keepFacing) => menuActionsRef.current?.run(leaf, playbackId, keepFacing),
-      showNote: bubbles.showNote,
-      showTodo: bubbles.showTodo,
       stage: () => stageRef.current,
       tipRef,
-      toggleNote: bubbles.toggleNote,
-      toggleTodo: bubbles.toggleTodo,
     });
     entryRef.current = entry;
 
@@ -228,9 +205,7 @@ export function createCardRuntime(rt: PetRuntime) {
       applyMerged: (merged) => petBridge.reload(merged),
       faceLeft: () => actions.setFacing('left'),
       isFacingRight: () => card.facingRef.current === 'right',
-      openChat: () => entryRef.current?.openChat(),
-      openNote: () => entryRef.current?.openNote(),
-      openTodo: () => entryRef.current?.openTodo(),
+      openChat: () => {},
       petId: cfg.id,
       playOnce: (anim, playbackId) => {
         actions.setOnce(true);
@@ -345,6 +320,12 @@ export function createCardRuntime(rt: PetRuntime) {
         // 入睡过渡里被点：这次入睡作废，按普通点击处理（挤压 + 音效 + 点击回应），不再播「起来」
         if (phase === 'start') void postAction(ROUTE_PATH + '/wake?pet=' + encodeURIComponent(cfg.id));
         drag.onClick();
+        // 点击弹预设气泡：从配置 clickBubbles 随机挑一句，不调任何模型
+        const bubbles = cfgRef.current.clickBubbles;
+        if (Array.isArray(bubbles) && bubbles.length > 0) {
+          const text = pick(bubbles.filter((b): b is string => typeof b === 'string' && b.trim() !== ''));
+          if (text) hub.speak(text);
+        }
       },
       onContextMenu: entry.handleContextMenu,
       onPointerDown: drag.onPointerDown,

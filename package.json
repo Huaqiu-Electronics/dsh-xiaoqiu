@@ -15,9 +15,6 @@
   "type": "module",
   "license": "MIT",
   "main": "lib/index.js",
-  "bin": {
-    "dsh-xiaoqiu-standalone": "lib/standalone.js"
-  },
   "exports": {
     ".": {
       "types": "./lib/types/index.d.ts",
@@ -76,8 +73,6 @@
     "watch": "tsdown --watch",
     "ensure:electron": "node scripts/ensure-electron.mjs",
     "start:desktop": "node scripts/start-desktop.mjs",
-    "standalone": "node lib/standalone.js",
-    "start:app": "node scripts/start-app.mjs",
     "dev:mock": "node scripts/dev/mock-server.mjs",
     "dev:subpath": "node scripts/dev/subpath-proxy.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",

@@ -1,23 +1,18 @@
 /**
- * 说话气泡的收起时机：合成期间挂起计时，播完再留一小段尾巴。
+ * 说话气泡的收起时机：按设定时长展示，结束计时收起。
  * 纯状态机：只给出「下一次该等多少毫秒」，计时器与渲染由两端各自持有。
- * 不决定这一句该不该念——那是 {@link module:dsh-pet/src/shared/voice} 的门禁。
  * @module dsh-pet/src/shared/bubble-hold
  */
-import type { VoiceUtteranceEvent } from './voice.ts';
 
 /** 播完（或失败）后再留这么久，让人看完最后一个字（ms）。 */
 export const BUBBLE_HOLD_TAIL_MS = 1_500;
 
 /**
  * 一句播报最多把气泡挂多久（ms）。
- *
- * 口径是「合成超时 + 截断后可念的最长语音 + 尾巴」再留余量：超过它说明语音那条线
- * 已经断了，气泡不能跟着一起挂死。
  */
 export const BUBBLE_HOLD_MAX_MS = 50_000;
 
-/** 收起计划的事件；`seq` 是播报序号，用来丢弃迟到的「上一句播完了」。 */
+/** 收起计划的事件；`seq` 是序号，用来丢弃迟到的「上一句播完了」。 */
 export type BubbleHoldEvent =
   | { readonly kind: 'show'; readonly durationMs: number }
   | { readonly kind: 'hold'; readonly seq: number }
@@ -28,14 +23,10 @@ export type BubbleHoldEvent =
 /**
  * 把一句播报的开始/结束翻成气泡的挂起/收尾。
  *
- * 两端同用这一份：订阅者拿到的是 voice 的 `start`/`end`，而状态机只认 `hold`/`release`。
- * 少翻一次就会静默落空——事件走不到 `hold`，气泡按 `show` 自己的时长收起；桌面端是纯 JS，
- * 传错形状不会有任何类型报错，所以这条链路只能靠共用同一份实现来保证两端不漂移。
- *
  * @param event - 播报的开始或结束事件。
  * @returns 对应的收起计划事件。
  */
-export function utteranceToHold(event: VoiceUtteranceEvent): BubbleHoldEvent {
+export function utteranceToHold(event: { kind: 'start' | 'end'; seq: number }): BubbleHoldEvent {
   return { kind: event.kind === 'start' ? 'hold' : 'release', seq: event.seq };
 }
 

@@ -5,7 +5,6 @@
  * 两端共用同一份；首拉只记基线不渲染，否则刷新页面会把旧气泡重放一遍。
  * @module dsh-pet/src/shared/state
  */
-import { toBalanceState, type BalanceState } from './balance/index.ts';
 import { toWorkStatus, type WorkStatusSnapshot } from './work-status.ts';
 import { ROUTE_PATH } from './constants.ts';
 
@@ -130,12 +129,10 @@ export function readDesktopPresence(leaf: StateLeaf | undefined): boolean {
  *  且绝不交给桌面渲染端分发——桌面端不能因为「自己在线」就把自己藏起来。 */
 export type SectionLeafName =
   | 'config'
-  | 'balance'
   | 'workStatus'
   | 'notify'
   | 'menu'
   | 'focusSession'
-  | 'env'
   | 'filePrompt'
   | 'openFile';
 
@@ -149,12 +146,10 @@ export type LeafTarget =
 /** 分段叶子名的全集；新增 section 叶子时与 {@link SectionLeafName} 一起改。 */
 const SECTION_LEAF_NAMES = [
   'config',
-  'balance',
   'workStatus',
   'notify',
   'menu',
   'focusSession',
-  'env',
   'filePrompt',
   'openFile',
 ] as const;
@@ -190,20 +185,6 @@ export function resolveLeafPath(path: string): LeafTarget | null {
   if (dot <= 0) return null;
   const name = rest.slice(dot + 1);
   return isPetLeafName(name) ? { where: 'pet', name, petId: rest.slice(0, dot) } : null;
-}
-
-/** 类型收窄：余额叶子 → `{ state, manual, petId? }`。
- *  manual = 这次写入是手动触发的（/balance 命令、桌面「查看余额」菜单），由宿主在写入时标记，
- *  消费端据此决定余额不可用时要不要必弹文字说明。
- *  petId = 这次刷新「给谁看」（右键菜单点的那只）；缺省 = 不带归属，所有开了余额的宠物都照常显示。
- *  形状非法 → null，消费端跳过这一拍。 */
-export function readBalance(leaf: StateLeaf): { state: BalanceState; manual: boolean; petId?: string } | null {
-  const state = toBalanceState(leaf.data);
-  if (!state) return null;
-  const manual = (leaf.data as { manual?: unknown }).manual === true;
-  const rawPetId = (leaf.data as { petId?: unknown }).petId;
-  const petId = typeof rawPetId === 'string' && rawPetId !== '' ? rawPetId : undefined;
-  return petId === undefined ? { state, manual } : { state, manual, petId };
 }
 
 /** 说话指令（`pets.<id>.say` 的两种形态）。

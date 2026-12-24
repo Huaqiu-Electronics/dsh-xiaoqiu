@@ -22,13 +22,11 @@ export interface StateLeaf {
  *  页面不是发起方，只能靠这个信号知道配置被别处改过；保存 / 同步配置的调用方自己拿到了成品聚合，
  *  所以不写。 */
 export type SectionName =
-  | 'balance'
   | 'workStatus'
   | 'notify'
   | 'config'
   | 'menu'
   | 'focusSession'
-  | 'env'
   | 'filePrompt'
   | 'openFile'
   /** 桌面显示面在线状态（`{ online: boolean }`）：桌面 Helper 一拉起就写 true、退出后写 false。
@@ -116,7 +114,6 @@ export class PollStateStore {
   constructor() {
     this.last = 0;
     this.sections = {
-      balance: emptyLeaf(),
       workStatus: emptyLeaf(),
       notify: emptyLeaf(),
       config: emptyLeaf(),
@@ -126,9 +123,6 @@ export class PollStateStore {
       // 桌面宠物点会话气泡后的跳转意图（`POST /focus-session`）：页面据此切会话。
       // 一次性信号：带 ts，消费端据它判重，页面晚于写入加载时仍可重放一次。
       focusSession: emptyLeaf(),
-      // 环境快照（`POST /environment`）：地点与天气一份，`petId` 决定哪只宠物点亮环境气泡。
-      // 与余额同一层：机器级事实，所有宠物读同一份。
-      env: emptyLeaf(),
       // 文件监控发现工程文件的一次性提示：带 id、petId 与仅供展示的文件名/路径；
       // 真实打开路径只存在宿主内存候选里，客户端回答时只回 id + accept。
       filePrompt: emptyLeaf(),

@@ -6,28 +6,18 @@
  * 不负责生命周期：store 的创建与销毁归 `apply`，路由只调用。
  * @module dsh-pet/src/host/routes/types
  */
-import type { ChatMemoryMessage } from '../chat.ts';
-import type { BalanceCatalog } from '../balance/types.ts';
-import type { MemoryCatalog } from '../chat-memory-provider.ts';
 import type { ConfigPaths } from '../config.ts';
 import type { FileMonitorBridge } from '../file-monitor/index.ts';
 import type { DesktopPresenceStore } from '../desktop-presence.ts';
-import type { EnvironmentFacts } from '../environment.ts';
 import type { RouteResult } from '../http.ts';
-import type { PetImageRef } from '../image-attachment.ts';
 import type { LockStore } from '../lock.ts';
 import type { FileLogger } from '../log-file.ts';
 import type { MenuRegistry } from '../menu.ts';
-import type { NoteStore } from '../note/store.ts';
 import type { PageVisibilityStore } from '../page-visibility.ts';
 import type { PlaybackStore } from '../playback.ts';
 import type { PoseStore } from '../pose.ts';
 import type { SleepStore } from '../sleep.ts';
 import type { PollStateStore } from '../state.ts';
-import type { VoiceTarget } from '../surface.ts';
-import type { TodoStore } from '../todo/store.ts';
-import type { HearService } from '../voice/hear.ts';
-import type { VoiceService } from '../voice/speak.ts';
 import type { WorkStatusStore } from '../work-status.ts';
 import type { WorkbenchFilesStore } from '../workbench-files.ts';
 
@@ -44,15 +34,6 @@ export interface RouteInput {
   /** 调用方断开信号：挂起等待的路由据此提前收尾。 */
   readonly signal?: AbortSignal;
 }
-
-/** 碎碎念与对话共用的生成结果。 */
-export type GeneratedReply =
-  | { ok: true; text: string }
-  | {
-      ok: false;
-      reason: 'provider-missing' | 'generate-error' | 'unknown-pet';
-      message?: string;
-    };
 
 /** 宠物定位结果：命中给出所在层与条目，未命中给出可直接返回的应答。 */
 export type PetLookup =
@@ -88,10 +69,6 @@ export interface PetRouteDeps {
   /** 文件监控确认：只收 id 与 accept，真实路径由宿主内存候选按 id 取；
    *  drop 是拖拽入口，允许带完整路径（桌面端）或文件名（网页端按最近选中还原）。 */
   readonly filePrompt: Pick<FileMonitorBridge, 'answer' | 'drop'>;
-  /** 待办清单（单个 JSON 文件，读改写串行）。 */
-  readonly todos: TodoStore;
-  /** 笔记清单（单个 JSON 文件，读改写串行）。 */
-  readonly notes: NoteStore;
   /** 工作状态联动快照。 */
   readonly workStatus: WorkStatusStore;
   /** 外部写入用的固定会话 id。 */
@@ -144,45 +121,8 @@ export interface PetRouteDeps {
   readonly optionalService: (name: string) => unknown;
   /** 用户动画目录。 */
   readonly thumbUserRoot: string;
-  /** 刷新余额（manual 表示用户主动触发；petId 表示这次只让该宠物显示，缺省不写归属；
-   *  provider 表示本次改用这一家服务商查，缺省仍按配置 → 跟随当前对话服务商）。 */
-  readonly refreshBalance: (manual?: boolean, petId?: string, provider?: string) => Promise<void>;
-  /** 查此刻的环境（城市 + 天气）；fresh 为真时跳过缓存强制重查。 */
-  readonly environment: (opts?: { fresh?: boolean; city?: string }) => Promise<EnvironmentFacts>;
-  /** 生成一条碎碎念。
-   *  voiceTo 由带 `?surface=` 的路由传请求面；kind=whisper 时按 voiceWhisperEnabled 决定要不要念。 */
-  readonly publishWhisper: (
-    petId: string,
-    voiceTo?: VoiceTarget,
-    kind?: 'whisper' | 'manual',
-  ) => Promise<GeneratedReply>;
-  /** 读取对话记忆文件。 */
-  readonly readMemory: () => Promise<Record<string, Record<string, { messages: ChatMemoryMessage[] }>>>;
-  /** 对话记忆文件路径。 */
-  readonly memoryPath: string;
-  /** 单次对话保留的轮数。 */
-  readonly memoryRounds: (conf: Record<string, unknown>) => number;
-  /** 与本机宠物对话；image 缺省 = 纯文本，数据路径与加入图片前一致。 */
-  readonly chatWithPet: (petId: string, text: string, image?: PetImageRef) => Promise<GeneratedReply>;
-  /** 删除该宠物的对话记忆：ts 缺省 = 清空全部，否则只删命中的轮（成对）。 */
-  readonly deleteHistory: (
-    petId: string,
-    ts?: readonly number[],
-  ) => Promise<{ ok: true; removed: number } | { ok: false; reason: 'unknown-pet'; message: string }>;
-  /** 已删宠物残留的记忆桶（配置里已没有这只宠物）。 */
-  readonly orphanHistory: () => Promise<{ entry: string; petId: string; messages: number; lastTs: number }[]>;
-  /** 清掉所有已删宠物的历史。 */
-  readonly deleteOrphans: () => Promise<{ ok: true; pets: number; messages: number }>;
   /** 用户动画目录（按扩展名）。 */
   readonly userRootFor: (ext: string) => string;
   /** 包内动画目录（按扩展名）。 */
   readonly assetRootFor: (ext: string) => string;
-  /** 语音合成服务（校验、排队、缓存与上游调用都在里面）。 */
-  readonly voice: VoiceService;
-  /** 语音识别服务（音频转文字；宿主没启用语音输入时由它自己回 unsupported）。 */
-  readonly speech: HearService;
-  /** 长期记忆实现目录（配置项 `memoryProvider` 的取值来源）。 */
-  readonly memory: { list: () => MemoryCatalog };
-  /** 余额服务商目录（配置项 `balanceProvider` 的取值来源）。 */
-  readonly balance: { list: () => BalanceCatalog };
 }
