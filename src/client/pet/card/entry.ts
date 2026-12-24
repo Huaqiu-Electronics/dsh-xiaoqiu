@@ -3,6 +3,7 @@
  * 浮层句柄只在本模块持有，卸载时统一关闭；提示位置直接写 style，不走 React 状态。
  * @module dsh-pet/src/client/pet/card/entry
  */
+import { isProjectFile, ROUTE_PATH } from '../../../shared/constants.ts';
 import { mountFilePrompt, type FilePromptMount } from '../../../shared/file-prompt/index.ts';
 import { SLEEP_HOTKEY_HINT, isSleepHotkey } from '../../../shared/sleep-hotkey.ts';
 import {
@@ -12,7 +13,7 @@ import {
   visibilityToggle,
   type MenuNode,
 } from '../../../shared/menu.ts';
-import type { FilePromptCue } from '../../../shared/state.ts';
+import { postAction, type FilePromptCue } from '../../../shared/state.ts';
 import { TOOLTIP_GAP_RATIO, tooltipPlacement } from '../../../shared/tooltip.ts';
 import type { MenuMoreItem } from '../../../shared/menu.ts';
 import type { CardLive } from './live.ts';
@@ -142,7 +143,7 @@ export function createCardEntry(rt: CardEntryRuntime) {
       runMenuAction(asleep ? { label: '起来', action: 'wake' } : { label: '睡觉', action: 'sleep' });
     };
 
-    // 悬停快捷键监听（Z 切换睡/醒）
+    // 悬停快捷键监听（Z 切换睡/醒）与工程文件拖拽到宠物身上直接识别
     useEffect(() => {
       const onKeyDown = (e: KeyboardEvent): void => {
         if (!hoverRef.current) return;
@@ -151,11 +152,38 @@ export function createCardEntry(rt: CardEntryRuntime) {
           toggleSleepRef.current();
         }
       };
+      const onDragOver = (e: DragEvent): void => {
+        if (!e.dataTransfer?.types?.includes('Files')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'copy';
+      };
+      const onDrop = (e: DragEvent): void => {
+        const files = e.dataTransfer?.files;
+        if (!files || files.length === 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        for (const file of Array.from(files)) {
+          if (isProjectFile(file.name)) {
+            void postAction(ROUTE_PATH + '/file-prompt/drop', {
+              filePath: (file as File & { path?: string }).path ?? '',
+              fileName: file.name,
+            });
+            break;
+          }
+        }
+      };
+
+      const stageEl = stage();
       document.addEventListener('keydown', onKeyDown, true);
+      stageEl?.addEventListener('dragover', onDragOver);
+      stageEl?.addEventListener('drop', onDrop);
       return () => {
         document.removeEventListener('keydown', onKeyDown, true);
+        stageEl?.removeEventListener('dragover', onDragOver);
+        stageEl?.removeEventListener('drop', onDrop);
       };
-    }, []);
+    }, [stage]);
 
     live.current.placeTip = placeTip;
     live.current.tipOn = () => card.state.tipOn;
