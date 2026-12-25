@@ -12,27 +12,9 @@ export interface MenuLeaf {
   label: string;
   /** 播放的动画名（点播动作）；action 优先于 anim */
   anim?: string;
-  /** 自定义动作：打开网站 / 查看余额 / 用指定服务商查一次余额 / 查询天气 / 立即碎碎念 / 打开对话弹窗 /
-   *  打开待办面板 / 打开笔记面板 / 回到初始位置 / 重载配置（桌面端专属，重启桌面 Helper 并按最新配置重建窗口）/
-   *  显示 / 隐藏开关（目标值见 display，两端都注入）/ 第三方菜单项（只把 owner 与 label 上报给注册方，
-   *  具体做什么由它决定）。手动触发均不受 whisperEnabled 影响——那个字段只关自动轮询。 */
-  action?:
-    | 'open-site'
-    | 'show-balance'
-    | 'show-balance-provider'
-    | 'show-environment'
-    | 'whisper'
-    | 'chat'
-    | 'todo'
-    | 'note'
-    | 'home'
-    | 'reload'
-    | 'set-display'
-    | 'sleep'
-    | 'wake'
-    | 'third-party';
-  /** show-balance-provider 的目标服务商 id（取自 `/balance/providers`）：只覆盖这一次刷新，不写配置。 */
-  provider?: string;
+  /** 自定义动作：回到初始位置 / 显示 / 隐藏开关（目标值见 display，两端都注入）/ 睡觉 / 起来 /
+   *  第三方菜单项（只把 owner 与 label 上报给注册方，具体做什么由它决定）。 */
+  action?: 'home' | 'set-display' | 'sleep' | 'wake' | 'third-party';
   /** set-display 的目标显示状态（both = 显示 / none = 隐藏，与设置页开关同一套取值） */
   display?: PetDisplay;
   /** third-party：注册它的 owner（身份键，只用于回传，不显示）；同一个 owner 的项收在同一分组下，
@@ -43,7 +25,7 @@ export interface MenuLeaf {
 }
 
 /** 一级分支的稳定键；条目级 `menu` 配置按它选显，与叶子用 `action` 当键是同一套规则。 */
-export type MenuBranchId = 'anim' | 'more' | 'balance-list';
+export type MenuBranchId = 'anim' | 'more';
 
 /** 分支：带子菜单的项。 */
 export interface MenuBranch {

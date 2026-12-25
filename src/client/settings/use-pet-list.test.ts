@@ -18,8 +18,6 @@ const pet = (id: string, assetRoot?: string): Pet => ({
   id,
   name: id,
   size: 300,
-  balanceEnabled: false,
-  whisperEnabled: false,
   workStatusEnabled: false,
   fixedEnabled: false,
   display: 'both',

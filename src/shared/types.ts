@@ -143,12 +143,6 @@ export interface Pet {
    *  100 ≈ 不限制（宽窗口下与按 px 显示一致）；填 150 人物会宽于屏幕，但画框仍被 `size` 夹住。
    *  小于 1 或非数字回落到 20。只作用于浏览器半侧——桌面透明窗始终用 `size`。 */
   sizePercent?: number;
-  /** 是否启用余额功能：true = 触发余额动画并显示余额气泡，false = 该宠物完全禁用余额。缺失即配置错误 */
-  balanceEnabled: boolean;
-  /** 是否启用碎碎念：true = 按 eventsRefreshSec.whisper 周期生成一句话并播碎碎念动画，false = 禁用。
-   *  缺失默认 true；碎碎念每次生成都会调用当前对话的模型，本地 LLM 单并发时会顶掉正在跑的任务的 KV cache，
-   *  不需要的宠物请显式写 false。display 为 none 的宠物整体跳过：不生成、不调模型。 */
-  whisperEnabled: boolean;
   /** 是否启用工作状态联动：true = 监听 DSH 会话事件，按 animations.events.workStatus 切档位动画与气泡。
    *  缺失默认 true。监听不调用模型，无 KV cache 风险。 */
   workStatusEnabled: boolean;
@@ -160,10 +154,6 @@ export interface Pet {
    *  归一为 both（见 shared/config 的 normalizeDisplay），避免升级后宠物凭空消失。 */
   display: PetDisplay;
   position: { corner: Corner; marginX: number; marginY: number };
-  /** 实例级人设（pets[].whisperPrompt）：碎碎念与对话共用的系统提示词正文。
-   *  写了就取代所属条目顶层那一份（替换而非拼接），没写或空串则回落条目——回落发生在宿主半侧，不是错误。
-   *  只写正文：名字与时间背景由宿主无条件追加，不要在这里重复写。 */
-  whisperPrompt?: string;
   animations?: Animations;
   /** 条目级：静态版形象（精灵图集）。写了就不再请求 webm 动画素材；见 {@link SpriteSpec}。 */
   sprite?: SpriteSpec;
@@ -174,9 +164,6 @@ export interface Pet {
   menu?: readonly string[];
   extra?: boolean;
   assetRoot?: string;
-  /** 全局默认：事件刷新周期（秒，事件名 → 间隔；整段替换，缺的键由消费端各自兜底）。
-   *  .whisper 按所属条目读（种类可覆盖），.balance 只读 main 条目。 */
-  eventsRefreshSec?: Record<string, number>;
   /** 全局默认：拖拽抛掷物理参数（用户写一次即对所有宠物生效，含 pet pack；种类文件顶层写了则用自己那份） */
   physics?: PhysicsParams;
   /** 全局默认：是否锁定在当前屏幕——抛掷与自主漫游都只在当前所在那块屏内活动 */
@@ -192,28 +179,8 @@ export interface Pet {
   /** 条目级：工作状态气泡文案（外层索引 = 档位 0..5，内层每档可多句随机抽）。
    *  整字段缺失 = 不弹工作状态文本，只播动画。 */
   workStatusTexts?: string[][];
-  /** 全局默认：碎碎念单独指定的服务商 + 模型；provider 与 model 都为空 = 跟随当前对话的模型 */
-  whisperModel?: ModelSelection;
-  /** 全局默认：对话单独指定的服务商 + 模型，都为空 = 跟随当前对话的模型 */
-  chatModel?: ModelSelection;
   /** 全局默认：字体（种类 / 字号 / 是否随宠物大小缩放） */
   font?: FontConfig;
-  /** 条目级：对话动作联动开关。true = 对话时把 categories 下的动作清单交给模型，
-   *  由模型在语境贴合时挑一个当场表演；缺省按关处理。 */
-  chatAnimationEnabled?: boolean;
-  /** 条目级：笔记面板的整体缩放倍率（1 = 标准）。只作用于笔记面板，不影响气泡与待办面板。
-   *  面板的其他尺寸都锚在气泡字号上，所以这里用倍率而不是宽高 px——等比放大才不会出现
-   *  「框变大了但字还是那么小」。缺省按 1 处理。 */
-  notePanelScale?: number;
-}
-
-/** 一处「服务商 + 模型」选择（config.jsonc 的 whisperModel / chatModel 段）。
- *  provider 与 model 要么都为空（= 跟随当前对话的模型），要么都非空，只填一半是配置错误。 */
-export interface ModelSelection {
-  /** 服务商路由 id（与 DSH 模型选择器同一命名空间） */
-  provider: string;
-  /** 该服务商下的模型 id */
-  model: string;
 }
 
 /** config.jsonc 的 physics 段：拖拽抛掷手感参数（全局，所有宠物共用）。
@@ -268,44 +235,4 @@ export interface FontConfig {
   size: number;
   /** 字号是否随宠物大小等比缩放：true = 按「实际 size / 基准尺寸」缩放（默认）；false = 恒为 size px */
   followPet: boolean;
-}
-
-/** config.jsonc 全集——运行时直接使用。 */
-export interface ClientConfig {
-  /** 系统通知总开关：true = 对话完成 / 生成失败 / 输出截断 / 权限申请 / 用户选择时弹出通知；缺失即配置错误 */
-  notificationsEnabled: boolean;
-  /** 前台聚焦时也提醒：true = 页面可见且持有焦点时照常弹通知、照常播报工作状态语音；
-   *  false（默认）= 只在走开或被遮住时提醒。缺这个键按 false 处理，旧配置行为不变。 */
-  notifyWhenFocused: boolean;
-  /** 点击音效开关：true = 点击宠物时播放内置 click-duck.wav（音量 0.5、100ms 内去重），false = 静音。
-   *  内置默认 false（默认静音，不突袭既有用户）。只读 main 条目这一份，pet pack 不单独覆盖。 */
-  clickSoundEnabled: boolean;
-  /** 悬浮显示名字：true = 鼠标移到宠物身上弹出名字提示，false = 只显示宠物本体。
-   *  缺省 true（缺键按显示处理，旧配置行为不变）。只读 main 条目这一份，pet pack 不单独覆盖；
-   *  浏览器端与桌面模式共用这一个值。 */
-  nameTooltipEnabled: boolean;
-  /** 自动化任务静默：true = 定时任务投递开启的轮次不显示工作状态、不播报、不弹通知；
-   *  用户手动发的消息不受影响。缺省 false。只读 main 条目这一份。 */
-  automationSilent: boolean;
-  /** 桌面模式系统托盘开关：true = 桌面端启动后在通知区域（macOS 为菜单栏）建托盘，列出配置里全部宠物
-   *  （含 display 为 web/none 的），勾选即可切回桌面；false = 不建。
-   *  缺失默认 true。关掉后「把不在桌面的宠物叫回桌面」在桌面侧没有入口，只能走设置页或网页端右键菜单。 */
-  trayEnabled: boolean;
-  /** 对话动作联动开关：true = 把 categories 下的动作清单交模型按语境挑一个当场表演，false = 纯文字 */
-  chatAnimationEnabled: boolean;
-  /** 是否锁定在当前屏幕：true = 宠物只在当前所在那块屏内活动——甩出去只在该屏内弹（屏缝当墙），
-   *  自主漫游也只在屏内走；false = 跨屏飞行与跨屏行走。根字段，不属于 physics——它不改手感，只改「被允许去哪」。
-   *  条目级，必填，缺失即配置错误。 */
-  confineToScreen: boolean;
-  pets: Pet[];
-  animations: Animations;
-  animationWeights: Weights;
-  /** 拖拽抛掷物理参数（全局，所有宠物共用；合并器已填默认） */
-  physics: PhysicsParams;
-  /** 碎碎念用的服务商 + 模型（条目级；两者都为空 = 跟随当前对话的模型） */
-  whisperModel: ModelSelection;
-  /** 对话用的服务商 + 模型（条目级；两者都为空 = 跟随当前对话的模型） */
-  chatModel: ModelSelection;
-  /** 事件刷新周期（秒）：事件名 → 间隔；balance = 余额数据刷新与动画触发间隔 */
-  eventsRefreshSec: Record<string, number>;
 }

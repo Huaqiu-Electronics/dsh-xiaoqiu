@@ -7,9 +7,8 @@
  */
 import { avatarUrl } from '../shared/avatar.ts';
 import { DEFAULT_FONT } from '../shared/fonts.ts';
-import type { MemoryConfig } from '../shared/memory.ts';
 import { DEFAULT_PHYSICS } from '../shared/physics.ts';
-import type { FontConfig, ModelSelection, PhysicsParams, Weights } from '../shared/types.ts';
+import type { FontConfig, PhysicsParams, Weights } from '../shared/types.ts';
 import type { FunctionComponent } from 'react';
 import { requestNotificationPermission } from './notify.ts';
 import { injectSettingsCss } from './settings/css.ts';
@@ -17,21 +16,12 @@ import { type Feedback, makeActions } from './settings/actions.ts';
 import { petBridge } from './settings/bridge.ts';
 import { type MergedConfig, readConfigEntries, readMainConfig, type SaveFields } from './settings/config/index.ts';
 import { type DialogState, makeDialog } from './settings/dialog.ts';
-import { makeEnvironmentCard } from './settings/environment-card.ts';
 import { makeFontCard } from './settings/font-card.ts';
 import { makeGlobalCard, type GlobalFlagKey, type GlobalFlags } from './settings/global-card.ts';
 import { makeMenuCard } from './settings/menu-card.ts';
 import { makeLoadStatus } from './settings/load-status.ts';
-import {
-  makeModelCard,
-  type ChatFlagKey,
-  type ChatFlagValues,
-  type ModelCardDefaults,
-  type ModelFieldKey,
-} from './settings/model-card.ts';
 import { makeMobileCard } from './settings/mobile-card.ts';
 import { makeMotionCard } from './settings/motion-card.ts';
-import { makeModelPicker } from './settings/picker/index.ts';
 import { runNotificationTest } from './settings/notify-test.ts';
 import { makeKindTabs } from './settings/kind-tabs.ts';
 import { makePathsCards } from './settings/paths-cards.ts';
@@ -43,7 +33,6 @@ import { createDefaults } from './settings/defaults.ts';
 import { makePhysicsCard } from './settings/physics-card.ts';
 import { makeShortcutsCard } from './settings/shortcuts-card.ts';
 import { attachTipLayer } from './settings/tip-layer.ts';
-import type { ShortcutHost } from './app-shortcut.ts';
 import type { SettingsRuntime } from './settings/runtime.ts';
 import { useConfigLoad } from './settings/config/index.ts';
 import { usePetList } from './settings/use-pet-list.ts';
@@ -61,13 +50,9 @@ export { petBridge };
  * 浏览器半侧是 `__ModuleLoader__` 单文件形态，react 能力只能由宿主在运行时注入，
  * 因此以工厂接收依赖，造出组件后再注册进设置页插槽。
  * @param rt - 运行时注入的依赖：`h`、hooks 与翻译函数 `t`。
- * @param ctx - 客户端上下文：只用于读用户改绑后的快捷键键位。
  * @returns 设置页组件；`close` 由设置页外壳提供，本页未使用。
  */
-export function makePetConfigSection(
-  rt: SettingsRuntime,
-  ctx: ShortcutHost,
-): FunctionComponent<{ close?: () => void }> {
+export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ close?: () => void }> {
   const { h, useState, useEffect, useRef, useCallback, t } = rt;
 
   // 样式注入幂等，重复渲染不会重复插入。
@@ -75,20 +60,16 @@ export function makePetConfigSection(
 
   const { q } = makeUiKit({ h, t });
 
-  // 卡片在 settings/ 里各自成文件，这里只造一次实例：组件类型必须跨渲染稳定，
-  // 否则选择器的浮层状态（打开 / 搜索词 / 高亮）每次渲染都会丢。
-  const ModelPicker = makeModelPicker({ h, useState, useEffect, useRef, t });
+  // 卡片在 settings/ 里各自成文件，这里只造一次实例：组件类型必须跨渲染稳定。
   const PetTabs = makePetTabs({ h, t });
   const KindTabs = makeKindTabs({ h, t });
   const PetCard = makePetCard(rt);
   const GlobalCard = makeGlobalCard(rt);
   const MenuCard = makeMenuCard(rt);
-  const EnvironmentCard = makeEnvironmentCard(rt);
   const FontCard = makeFontCard(rt);
-  const ModelCard = makeModelCard(rt, ModelPicker);
   const PhysicsCard = makePhysicsCard(rt);
   const MotionCard = makeMotionCard(rt);
-  const ShortcutsCard = makeShortcutsCard(rt, ctx);
+  const ShortcutsCard = makeShortcutsCard(rt);
   const MobileCard = makeMobileCard(rt);
   const Actions = makeActions(rt);
   const { ConfigMetaCard, StorageCard } = makePathsCards(rt);
@@ -114,7 +95,6 @@ export function makePetConfigSection(
       kind,
       visiblePets,
       selId,
-      entryPrompt,
       select,
       selectKind,
       update,
@@ -124,8 +104,8 @@ export function makePetConfigSection(
       replace,
       packWrites,
     } = usePetList(rt, setDialog);
-    // 一次性拉取的宿主数据：落盘位置（两张路径卡）与候选模型清单（下拉框）。
-    const { paths, catalog, catalogFailed } = useRemoteData(rt);
+    // 一次性拉取的宿主数据：落盘位置（两张路径卡）。
+    const { paths } = useRemoteData(rt);
     // 内置默认值：读不到就是 null，卡片据此禁用「恢复默认」。
     const defaults = useDefaults();
 
@@ -146,34 +126,16 @@ export function makePetConfigSection(
     const [automationSilent, setAutomationSilent] = useState(false);
     // 一级右键菜单的选显与顺序（条目级）：空数组 = 默认，随「保存」整包写入。
     const [menu, setMenu] = useState<readonly string[]>([]);
-    // 对话动作联动开关（全局）：切换只改本地状态，随「保存」一起提交；初值仅占位，加载成功后由成品值覆盖。
-    const [chatAnimation, setChatAnimation] = useState(true);
     // 抛掷锁定开关（全局）：切换只改本地状态，随「保存」一起提交。
     const [confineScreen, setConfineScreen] = useState(false);
     // 系统托盘开关（全局）：随「保存」一起提交；宿主半侧据此决定建不建托盘、没桌面宠物时还值不值得常驻 Helper。
     const [trayEnabled, setTrayEnabled] = useState(true);
-    // 长期记忆段（全局默认）：provider 为空 = 还没拿到成品值，保存时整段不提交。
-    const [memory, setMemory] = useState<MemoryConfig>({
-      provider: '',
-      powercontext: { endpoint: '', token: '', optimizeQuery: false },
-    });
-    // 余额服务商（全局，只读 main）：空串 = 跟随当前对话服务商，是有效值，所以总是提交。
-    const [balanceProvider, setBalanceProvider] = useState('');
-    // 天气城市覆盖（全局，只读 main）：空串是有效值 = 跟随 IP 自动定位，所以初值就是空串。
-    const [environmentCity, setEnvironmentCity] = useState('');
     // 物理参数（全局）：只改本地状态，随「保存」整包写入；初值仅占位，成品加载成功后才允许编辑与保存。
     const [physics, setPhysics] = useState<PhysicsParams>({ ...DEFAULT_PHYSICS });
     // 字体（全局默认）：与 physics 同一套语义；初值仅占位，成品加载成功后才允许编辑与保存。
     const [font, setFont] = useState<FontConfig>({ ...DEFAULT_FONT });
     // 动作频率权重（main 条目）：三项合计 ≤ 100，随机动作是余量；随「保存」整包写入。
     const [weights, setWeights] = useState<Weights>({ ...DEFAULT_WEIGHTS });
-    // AI 模型（条目级）：碎碎念 / 对话各自的服务商与模型，两者都留空 = 跟随当前对话；随「保存」整包写入。
-    const [whisperModel, setWhisperModel] = useState<ModelSelection>({ provider: '', model: '' });
-    const [chatModel, setChatModel] = useState<ModelSelection>({ provider: '', model: '' });
-    // 对话历史条数（全局默认）：初值 10 是内置默认，加载效应会用成品 main.chatMemoryRounds 覆盖。
-    const [chatMemory, setChatMemory] = useState(10);
-    // 笔记面板缩放倍率（全局默认）：1 = 标准；初值是内置默认，加载后由成品值覆盖。
-    const [notePanelScale, setNotePanelScale] = useState(1);
     // 头像预览的破缓存版本号：上传成功后换一个，预览才会重新取图（同一 URL 会被浏览器记住）。
     const [avatarVersion, setAvatarVersion] = useState(Date.now());
     // 头像上传中：按钮禁用并换文案，与「保存」的 busy 分开——上传不写配置。
@@ -193,19 +155,11 @@ export function makePetConfigSection(
         if (patch.nameTooltipEnabled !== undefined) setNameTooltip(patch.nameTooltipEnabled);
         if (patch.automationSilent !== undefined) setAutomationSilent(patch.automationSilent);
         if (patch.menu !== undefined) setMenu(patch.menu);
-        if (patch.chatAnimationEnabled !== undefined) setChatAnimation(patch.chatAnimationEnabled);
         if (patch.confineToScreen !== undefined) setConfineScreen(patch.confineToScreen);
         if (patch.trayEnabled !== undefined) setTrayEnabled(patch.trayEnabled);
-        if (patch.balanceProvider !== undefined) setBalanceProvider(patch.balanceProvider);
-        if (patch.memory !== undefined) setMemory(patch.memory);
-        if (patch.environmentCity !== undefined) setEnvironmentCity(patch.environmentCity);
         if (patch.physics !== undefined) setPhysics(patch.physics);
         if (patch.font !== undefined) setFont(patch.font);
         if (patch.animationWeights !== undefined) setWeights(patch.animationWeights);
-        if (patch.whisperModel !== undefined) setWhisperModel(patch.whisperModel);
-        if (patch.chatModel !== undefined) setChatModel(patch.chatModel);
-        if (patch.chatMemoryRounds !== undefined) setChatMemory(patch.chatMemoryRounds);
-        if (patch.notePanelScale !== undefined) setNotePanelScale(patch.notePanelScale);
       },
       [replace],
     );
@@ -266,13 +220,10 @@ export function makePetConfigSection(
       confineToScreen: confineScreen,
       trayEnabled,
     };
-    const chatFlags: ChatFlagValues = {
-      chatAnimationEnabled: chatAnimation,
-    };
 
-    // 通知开关要借用户手势申请权限，其余七个是纯 setState；统一成「键名 → setter」的查表，避免长 switch。
-    // 两束开关共用这张表：键名到 setter 的映射只写一遍，卡片只管回传键名。
-    const flagSetters: Record<GlobalFlagKey | ChatFlagKey, (value: boolean) => void> = {
+    // 通知开关要借用户手势申请权限，其余六个是纯 setState；统一成「键名 → setter」的查表，避免长 switch。
+    // 键名到 setter 的映射只写一遍，卡片只管回传键名。
+    const flagSetters: Record<GlobalFlagKey, (value: boolean) => void> = {
       notificationsEnabled: (value) => void toggleNotify(value),
       notifyWhenFocused: setNotifyWhenFocused,
       clickSoundEnabled: setClickSound,
@@ -280,20 +231,12 @@ export function makePetConfigSection(
       automationSilent: setAutomationSilent,
       confineToScreen: setConfineScreen,
       trayEnabled: setTrayEnabled,
-      chatAnimationEnabled: setChatAnimation,
     };
     const setGlobalFlag = (key: GlobalFlagKey, value: boolean): void => flagSetters[key](value);
-    const setChatFlag = (key: ChatFlagKey, value: boolean): void => flagSetters[key](value);
 
     /** 局部补丁写入：字体与物理参数都是「整段对象 + 改几个字段」。 */
     const patchFont = (patch: Partial<FontConfig>): void => setFont((current) => ({ ...current, ...patch }));
     const patchPhysics = (patch: Partial<PhysicsParams>): void => setPhysics((current) => ({ ...current, ...patch }));
-
-    /** 两个模型字段各有一份状态，卡片只回传键名。 */
-    const setModel = (key: ModelFieldKey, value: ModelSelection): void => {
-      if (key === 'whisperModel') setWhisperModel(value);
-      else setChatModel(value);
-    };
 
     // 写路径在 settings/write-flow.ts：保存、请求同步与「确认」派发都走同一条校验与落盘。
     // 传的是回调而不是值——save 每次渲染重建，捕获状态会拿旧值存盘。
@@ -307,20 +250,9 @@ export function makePetConfigSection(
         nameTooltipEnabled: nameTooltip,
         automationSilent,
         menu,
-        chatAnimationEnabled: chatAnimation,
         confineToScreen: confineScreen,
         trayEnabled,
-        // 余额服务商与上面两项不同：空串是有效值（= 跟随当前对话服务商），必须照常提交
-        balanceProvider,
-        // 记忆实现与参数整段提交；provider 或地址为空 = 还没加载到成品值，不提交，免得覆盖配置
-        ...(memory.provider === '' || memory.powercontext.endpoint === '' ? {} : { memory }),
-        // 城市覆盖与上面两项不同：空串是有效值（= 恢复自动定位），必须照常提交
-        environmentCity,
         physics,
-        whisperModel,
-        chatModel,
-        chatMemoryRounds: chatMemory,
-        notePanelScale,
         font,
         animationWeights: weights,
       }),
@@ -377,24 +309,6 @@ export function makePetConfigSection(
     // 外观与字体卡
     const resetFont = (next: FontConfig): void => resetCard(() => setFont(next), { font: next });
 
-    // 对话与模型卡：两个模型、对话历史条数与对话开关
-    const resetModel = (next: ModelCardDefaults): void => {
-      resetCard(
-        () => {
-          setWhisperModel(next.whisperModel);
-          setChatModel(next.chatModel);
-          setChatMemory(next.chatMemory);
-          for (const key of Object.keys(next.flags) as ChatFlagKey[]) flagSetters[key](next.flags[key]);
-        },
-        {
-          whisperModel: next.whisperModel,
-          chatModel: next.chatModel,
-          chatMemoryRounds: next.chatMemory,
-          ...next.flags,
-        },
-      );
-    };
-
     // 物理卡与移动端效果卡共用 physics 段：各自只带自己那几个键，合进当前值再保存。
     const resetPhysics = (patch: Partial<PhysicsParams>): void => {
       const next = { ...physics, ...patch };
@@ -403,10 +317,6 @@ export function makePetConfigSection(
 
     // 动作频率卡
     const resetWeights = (next: Weights): void => resetCard(() => setWeights(next), { animationWeights: next });
-
-    // 环境与定位卡：空串 = 跟随 IP 自动定位
-    const resetEnvironment = (next: string): void =>
-      resetCard(() => setEnvironmentCity(next), { environmentCity: next });
 
     // 快捷键必须用最新的 save：save 每次渲染都重建（闭包捕获 pets / physics 等状态），
     // 直接塞进 useEffect([]) 会拿旧状态存盘；这里每次渲染转发一次。
@@ -444,17 +354,6 @@ export function makePetConfigSection(
             confineToScreen: defaults.confineToScreen ?? globalFlags.confineToScreen,
             trayEnabled: defaults.trayEnabled ?? globalFlags.trayEnabled,
           };
-    const defaultsModel: ModelCardDefaults | null =
-      defaults === null
-        ? null
-        : {
-            whisperModel: defaults.whisperModel ?? whisperModel,
-            chatModel: defaults.chatModel ?? chatModel,
-            chatMemory: defaults.chatMemoryRounds ?? chatMemory,
-            flags: {
-              chatAnimationEnabled: defaults.chatAnimationEnabled ?? chatFlags.chatAnimationEnabled,
-            },
-          };
 
     // 卡片顺序即阅读顺序：先编辑宠物，再改全局默认，最后是落盘位置与弹窗。
     return h('section', {
@@ -479,7 +378,6 @@ export function makePetConfigSection(
           pet: cur,
           busy,
           msg,
-          entryPrompt,
           // 预览与聊天面板同一个地址：内置回默认 logo，所以无需区分「有没有头像」。
           avatarSrc: avatarUrl(cur?.assetRoot ?? '', avatarVersion),
           avatarBusy,
@@ -502,22 +400,6 @@ export function makePetConfigSection(
           onChange: patchFont,
           defaults: defaults?.font ?? null,
           onReset: resetFont,
-          notePanelScale,
-          onNotePanelScaleChange: setNotePanelScale,
-        }),
-        h(ModelCard, {
-          busy,
-          catalog,
-          failed: catalogFailed,
-          whisperModel,
-          chatModel,
-          onModelChange: setModel,
-          chatMemory,
-          onChatMemoryChange: setChatMemory,
-          values: chatFlags,
-          onFlagChange: setChatFlag,
-          defaults: defaultsModel,
-          onReset: resetModel,
         }),
         h(PhysicsCard, {
           busy,
@@ -539,13 +421,6 @@ export function makePetConfigSection(
           onChange: patchPhysics,
           defaults: defaults?.physics ?? null,
           onReset: resetPhysics,
-        }),
-        h(EnvironmentCard, {
-          busy,
-          city: environmentCity,
-          onChange: setEnvironmentCity,
-          defaults: defaults?.environmentCity ?? null,
-          onReset: resetEnvironment,
         }),
         h(MenuCard, { busy, value: menu, onChange: setMenu }),
         h(Actions, {

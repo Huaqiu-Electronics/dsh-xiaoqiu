@@ -56,7 +56,8 @@ const sendFileFrom = (res, root, rel, contentType) => {
   res.writeHead(200, {
     'content-type': contentType,
     'content-length': size,
-    'cache-control': 'public, max-age=3600',
+    // 开发用 mock：图集/素材会反复重建，禁用缓存避免 Electron 命中旧文件。
+    'cache-control': 'no-cache',
   });
   createReadStream(candidate).pipe(res);
 };

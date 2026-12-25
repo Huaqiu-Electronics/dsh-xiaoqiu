@@ -205,36 +205,20 @@ Object.assign(PetSprite.prototype, {
   /**
    * 本窗口是否必须保持可交互（= 我正在用这个窗口的鼠标输入）。
    *
-   * 来源是拖拽中 / 右键菜单开着 / 对话或待办弹窗开着（外加可点的余额、工作与说话气泡）：它们都靠窗口级鼠标事件驱动，
+   * 来源是拖拽中 / 右键菜单开着 / 文件确认弹窗开着（外加可点的工作与说话气泡）：它们都靠窗口级鼠标事件驱动，
    * 窗口一变回穿透输入链就断（拖拽定格、松手也没人报 pointerup）。
-   * 这是渲染端专有的知识，主进程无从推断；同时上报控件矩形，菜单/聊天框外仍继续穿透。
+   * 这是渲染端专有的知识，主进程无从推断；同时上报控件矩形，菜单/弹窗外仍继续穿透。
    */
   inputBusy() {
-    // 可点的气泡（余额翻页、工作气泡跳会话、说话气泡戳破）同样是来源：它们长在窗口里、靠窗口级 click 触发，
+    // 可点的气泡（工作气泡跳会话、说话气泡戳破）同样是来源：它们长在窗口里、靠窗口级 click 触发，
     // 却悬在平时穿透的余量区，正需要借 busy + 控件矩形把它们圈出来。
     return (
       this.dragState.active ||
       this.menuOpen ||
-      this.chatOpen ||
       this.filePromptOpen ||
-      this.todoOpen ||
-      this.noteOpen ||
-      this.balanceClickable() ||
       this.workClickable() ||
       this.whisperClickable()
     );
-  },
-
-  /** 余额气泡当前有几页：规则归共享层（与每页内容同源），这里只补「还没有结果」的兜底。 */
-  balancePageCount() {
-    const s = this.balanceState;
-    return s ? S.balancePageCount(s) : 1;
-  },
-
-  /** 余额气泡此刻是否可点切页：页数多于 1 且气泡正在显示。 */
-  balanceClickable() {
-    if (!this.bubbleOn || this.balanceWrap) return false;
-    return this.balancePageCount() > 1;
   },
 
   /** 工作气泡此刻是否可点：它正占着气泡槽，且拿到了可跳转的会话。 */
@@ -242,14 +226,8 @@ Object.assign(PetSprite.prototype, {
     return this.bubbleSlot === 'work' && !!this.workSessionId;
   },
 
-  /**
-   * 说话气泡此刻是否可点：它正占着气泡槽就有内容，点下去是戳破。
-   *
-   * 面板（待办 / 笔记）占槽时一律不可点：bubbleSlot 在面板分支里提前 return，
-   * 留着上一拍的 'whisper'，不排掉就会把「点面板」当成「戳破碎碎念」。
-   */
+  /** 说话气泡此刻是否可点：它正占着气泡槽就有内容，点下去是戳破。 */
   whisperClickable() {
-    if (this.todoOpen || this.noteOpen) return false;
     return this.bubbleSlot === 'whisper' && !!this.whisperView;
   },
 
@@ -269,11 +247,9 @@ Object.assign(PetSprite.prototype, {
   syncInputRegions() {
     if (!window.petBridge || !window.petBridge.setInputRegions) return;
     const rects = [];
-    // 控件矩形 = 主进程允许接收点击的区域，矩形外继续穿透。可点的余额气泡悬在余量区，不登记就点不到。
+    // 控件矩形 = 主进程允许接收点击的区域，矩形外继续穿透。可点的气泡悬在余量区，不登记就点不到。
     const controls = [
-      ...document.querySelectorAll(
-        '.dsh-pet-menu-column, .dsh-pet-chat, .dsh-pet-file-prompt, .dsh-pet-todo, .dsh-pet-note, .pet-bubble.is-clickable',
-      ),
+      ...document.querySelectorAll('.dsh-pet-menu-column, .dsh-pet-file-prompt, .pet-bubble.is-clickable'),
     ];
     for (const el of this.inputRegionElements) {
       if (!controls.includes(el)) {
@@ -324,8 +300,8 @@ Object.assign(PetSprite.prototype, {
       this.setInteractive(true);
       return;
     }
-    // 右键菜单/对话弹窗/文件确认/待办/笔记面板开启：整窗保持可交互，关闭后恢复命中区判定
-    if (this.menuOpen || this.chatOpen || this.filePromptOpen || this.todoOpen || this.noteOpen) {
+    // 右键菜单/文件确认弹窗开启：整窗保持可交互，关闭后恢复命中区判定
+    if (this.menuOpen || this.filePromptOpen) {
       this.syncInputRegions(); // 级联菜单按悬停增减面板，及时更新占用区域
       this.setInteractive(true);
       this.setTip(false); // 菜单/弹窗期间提示让位，不跟浮层抢注意力
@@ -401,40 +377,6 @@ Object.assign(PetSprite.prototype, {
     if (front) this.startSquash(front);
   },
 
-  /** 脸部叠层表情：只贴脸部区域（眼睛/嘴巴变形），身体不动，1 秒后淡出。 */
-  showExpression() {
-    // 随机选一种表情：happy / surprised / sad
-    const faces = ['face_happy', 'face_surprised', 'face_sad'];
-    const face = faces[Math.floor(Math.random() * faces.length)];
-    const url = BASE + '/sprite/' + face + '.png';
-    // 脸部区域在单帧内的位置：x=59-106, y=26-57（按 160x160 帧算）
-    // 留出边距：x=55, y=22, w=55, h=45
-    const spec = this.spriteSpec;
-    if (!spec) return;
-    const frameW = spec.frameWidth || 160;
-    const frameH = spec.frameHeight || 160;
-    // 脸部在 sprite 内的位置（百分比）
-    const faceX = (55 / frameW) * 100;
-    const faceY = (22 / frameH) * 100;
-    const faceW = 55;
-    const faceH = 45;
-    this.expression.style.backgroundImage = 'url(' + url + ')';
-    this.expression.style.backgroundSize = 'contain';
-    this.expression.style.backgroundPosition = 'center';
-    this.expression.style.left = faceX + '%';
-    this.expression.style.top = faceY + '%';
-    this.expression.style.width = (faceW / frameW * 100) + '%';
-    this.expression.style.height = (faceH / frameH * 100) + '%';
-    this.expression.style.display = 'block';
-    this.expression.style.opacity = '1';
-    if (this.expressionTimer) window.clearTimeout(this.expressionTimer);
-    this.expressionTimer = window.setTimeout(() => {
-      this.expression.style.opacity = '0';
-      this.expression.style.display = 'none';
-      this.expressionTimer = null;
-    }, 1000);
-  },
-
   // 右键菜单（统一自绘组件：树与渲染都来自 shared-core 的同一份 menu 模块）
   // 菜单/弹窗可视矩形（窗口局部坐标）= 窗口 ∩ 工作区：宠物贴边时外扩余量伸出屏幕，窗口内固定定位的
   // 菜单会走进被屏幕裁掉的部分。把菜单约束到这个矩形内即可完整显示，窗口与宠物零移动；
@@ -442,79 +384,13 @@ Object.assign(PetSprite.prototype, {
 });
 
 Object.assign(PetSprite.prototype, {
-  /**
-   * 拖拽经过命中区：只处理带文件的拖拽。
-   * 必须 preventDefault，否则窗口会把这个文件当导航打开（页面直接被替换）。
-   */
-  onDragOverImage(e) {
-    if (!S.dragHasFiles(e)) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-  },
-
-  /** 松手：工程文件（AD 全套）走确认弹窗，第一张图片开对话并挂成待发送图；其余当没发生。 */
-  onDropImage(e) {
-    const files = e.dataTransfer ? Array.from(e.dataTransfer.files || []) : [];
-    // 与宿主 classify.ts / 网页端同源的 isProjectFile：认 .PrjPcb/.SchDoc/.PcbDoc 等 AD 全套。
-    const project = files.find((f) => S.isProjectFile(f.name));
-    if (project) {
-      e.preventDefault();
-      e.stopPropagation();
-      // 浏览器侧 File 没有路径，只有 Electron 的 webUtils 能拿到；取不到就只报文件名，
-      // 宿主按最近一次资源管理器选中还原（同一文件通常正是刚选中的那个）。
-      const path =
-        window.petBridge && typeof window.petBridge.getPathForFile === 'function'
-          ? window.petBridge.getPathForFile(project)
-          : '';
-      console.log('[dsh-pet] 拖拽工程文件 pet=' + this.pet.id + ' name=' + project.name + ' path=' + path);
-      S.postAction(BASE + '/file-prompt/drop', { filePath: path, fileName: project.name }).then((ok) => {
-        if (!ok) console.warn('[dsh-pet] 拖拽工程没有送达宿主 pet=' + this.pet.id);
-      });
-      return;
-    }
-    const file = S.firstImageFile(e.dataTransfer);
-    if (!file) return;
-    e.preventDefault();
-    this.showChatFromMenu(file);
-  },
-
-  /** 悬停快捷键：按住 M 说话、L 开对话、S 截图、Z 切换睡/醒、D 开关待办。 */
+  /** 悬停快捷键：Z 切换睡/醒。 */
   onHotkey(e) {
-    // 按住说话先判：它要吃掉按住期间的自动重复，晚一步就会被输入框收走
-    if (this.hearHold.onKeyDown(e)) {
-      e.preventDefault();
-      return;
-    }
     if (!this.hoverBody) return;
-    if (S.isChatHotkey(e)) {
-      e.preventDefault();
-      this.showChatFromMenu();
-      return;
-    }
-    if (S.isCaptureHotkey(e)) {
-      e.preventDefault();
-      this.screenshotFromShortcut();
-      return;
-    }
-    if (S.isTodoHotkey(e)) {
-      e.preventDefault();
-      this.toggleTodo();
-      return;
-    }
-    if (S.isNoteHotkey(e)) {
-      e.preventDefault();
-      this.toggleNote();
-      return;
-    }
     // 睡觉：与浏览器同为切换语义；该条目没配睡觉动画时整项无效（菜单里也不出现）
     if (S.isSleepHotkey(e) && Array.isArray(this.animations.sleep) && this.animations.sleep.length > 0) {
       e.preventDefault();
       this.postSleepAction(this.sleeping ? 'wake' : 'sleep');
     }
-  },
-
-  /** 松手：结束「按住说话」的那次录音（没在按住时什么都不做）。 */
-  onHotkeyUp(e) {
-    this.hearHold.onKeyUp(e);
   },
 });

@@ -25,6 +25,7 @@ export * from './physics.ts';
 export * from './score.ts';
 export * from './score-popup.ts';
 export * from './work-status.ts';
+export * from './pet-state.ts';
 export * from './state.ts';
 export * from './focus.ts';
 export * from './bubble-hold.ts';

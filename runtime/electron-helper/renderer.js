@@ -52,10 +52,6 @@ async function loadConfig() {
     nameTooltipEnabled: (merged && merged.main && merged.main.nameTooltipEnabled) !== false,
     // 字体（全局一份，合并器已填内置默认）：字体族在此注入全局变量，字号由每只宠物按自己的尺寸算
     font: (merged && merged.main && merged.main.font) || S.DEFAULT_FONT,
-    // 语音：音色与音量（缺省由共享层按默认音色 / 最大音量处理）
-    voiceName: (merged && merged.main && merged.main.voiceName) || '',
-    // 音量只在播放入口用，缺省由共享层按最大音量处理，这里不兜 1
-    voiceVolume: merged && merged.main ? merged.main.voiceVolume : undefined,
     // 唤窗口用的协议名（全局一份，只读 main 条目）：点「打开软件」/ 工作气泡时随 IPC 交给主进程。
     // 缺键传空串，由主进程按空值回落成打开站点——这里不复制默认协议名。
     revealScheme: (merged && merged.main && merged.main.revealScheme) || '',
@@ -67,11 +63,6 @@ async function boot() {
   try {
     const cfg = await loadConfig();
     config = cfg;
-    // 语音：本窗口固定是桌面端；音色、总开关与音量直接取成品配置，不走懒加载——
-    // 懒加载要等第一次播放才去拉 /config，撞上 bridge 起步竞态就永远读不到开关（读失败只试一次）。
-    S.setVoiceBase(BASE);
-    S.setSurface('desktop');
-    S.setVoiceConfig(cfg.voiceName, cfg.voiceVolume);
     bootFailures = 0;
     hideError();
     // 字体族进 documentElement：对话窗/得分弹窗挂在 body 下、继承不到宠物根容器，只能走全局变量。

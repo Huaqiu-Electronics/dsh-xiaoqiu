@@ -1038,43 +1038,19 @@ var PetShared = (function(exports) {
 	}
 	// src/shared/menu/catalog.ts
 	/** 设置页「右键菜单」卡的菜单项目录：id、文案与是否仅桌面端有。 */
-	/** 设置页的固定项顺序（按桌面端排法；网页端会忽略 open-site / reload 两项）。 */
+	/** 纯桌宠精简后的菜单固定项顺序：睡觉/起来、显示/隐藏、回到初始位置。 */
 	const MENU_ORDER = [
-		"open-site",
-		"show-balance",
-		"balance-list",
-		"show-environment",
-		"todo",
-		"note",
-		"whisper",
-		"chat",
 		"sleep",
-		"anim",
 		"display",
-		"reload",
-		"home",
-		"more"
+		"home"
 	];
 	/** 菜单文案的唯一来源：设置页列表与两端菜单都从这里取，改文案只改这一处。
 	*  sleep 一项在菜单里随状态显示「睡觉」或「起来」，这里给两者合写的说明。 */
 	const MENU_LABELS = {
-		"open-site": "打开软件 / 网站",
-		"show-balance": "查看余额",
-		"balance-list": "查询列表",
-		"show-environment": "查询天气",
-		todo: "待办事项",
-		note: "笔记",
-		whisper: "碎碎念",
-		chat: "对话",
 		sleep: "睡觉 / 起来",
-		anim: "动作",
 		display: "显示 / 隐藏",
-		reload: "重载配置",
-		home: "回到初始位置",
-		more: "更多"
+		home: "回到初始位置"
 	};
-	/** 只有桌面端才有的项：网页端不显示，但可以在设置页里决定它们在桌面端的位置。 */
-	const MENU_DESKTOP_ONLY = /* @__PURE__ */ new Set(["open-site", "reload"]);
 	// src/shared/menu/tree.ts
 	/** 睡着时仍然放行的菜单动作：维护类、「叫醒它」本身，以及第三方菜单项。
 	*  第三方要做什么由它自己决定——真去驱动宠物时会带占用锁调接口，宿主闸门在那一层再判
@@ -1084,10 +1060,9 @@ var PetShared = (function(exports) {
 		"wake",
 		"home",
 		"set-display",
-		"reload",
 		"third-party"
 	];
-	/** 该菜单动作在睡着时是否放行（两端共用：对话弹窗、待办面板、动作点播都是渲染端行为，宿主闸门拦不到）。 */
+	/** 该菜单动作在睡着时是否放行（两端共用：动作点播是渲染端行为，宿主闸门拦不到）。 */
 	const isSleepAllowedAction = (action) => action !== void 0 && SLEEP_ALLOWED_ACTIONS.includes(action);
 	/** 「显示 / 隐藏」：一条切换项，两端注入同一份。
 	*  桌面进程跑着就是桌面宠物、浏览器打开网页就是网页宠物，不需要用户再选"只在哪一端出现"。
@@ -1101,19 +1076,8 @@ var PetShared = (function(exports) {
 		action: "set-display",
 		display: "both"
 	};
-	/** 「查询列表」子菜单：列出全部已注册的余额服务商，点一项就用那一家手动查一次。
-	*  目录为空（一个服务商都没注册）时返回 null，菜单里不出现空的「查询列表」。 */
-	const balanceProvidersBranch = (providers) => providers.length > 0 ? {
-		id: "balance-list",
-		label: MENU_LABELS["balance-list"],
-		children: providers.map((provider) => ({
-			label: provider.name,
-			action: "show-balance-provider",
-			provider: provider.id
-		}))
-	} : null;
 	/** 第三方菜单项统一收在这个一级菜单下（宿主自己的菜单项不进这里）。 */
-	const MORE_MENU_LABEL = MENU_LABELS.more;
+	const MORE_MENU_LABEL = "更多";
 	/** 从 /state 的 sections.menu.data 里读出本端要显示的第三方菜单项。
 	*  target 等于本端身份或 both 才收；target 缺失或不认识时按 both 处理——老宿主没有这个字段，
 	*  宁可在两端都显示，也不要让一个正在用的第三方菜单凭空消失。
@@ -1223,7 +1187,7 @@ var PetShared = (function(exports) {
 		if (!groups.length) return [];
 		return [{
 			id: "anim",
-			label: MENU_LABELS.anim,
+			label: "动作",
 			children: groups
 		}];
 	}
@@ -1864,35 +1828,6 @@ var PetShared = (function(exports) {
 			return (await res.json().catch(() => null))?.ok === true;
 		} catch {
 			return false;
-		}
-	}
-	/** 余额服务商目录：GET 一次并收窄成 `[{ id, name }]`；形状不对、超时或请求失败返回 null。
-	*  菜单的「查询列表」据此列服务——拿不到目录就不出现这一项，不弹空子菜单。 */
-	async function fetchBalanceProviders(baseUrl, timeoutMs = 1500) {
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), timeoutMs);
-		try {
-			const res = await fetch(baseUrl, {
-				cache: "no-store",
-				signal: controller.signal
-			});
-			if (!res.ok) return null;
-			const raw = await res.json().catch(() => null);
-			if (!raw || !Array.isArray(raw.providers)) return null;
-			const list = [];
-			for (const item of raw.providers) {
-				if (!item || typeof item !== "object") continue;
-				const rec = item;
-				if (typeof rec.id === "string" && rec.id !== "" && typeof rec.name === "string" && rec.name !== "") list.push({
-					id: rec.id,
-					name: rec.name
-				});
-			}
-			return list;
-		} catch {
-			return null;
-		} finally {
-			clearTimeout(timer);
 		}
 	}
 	// src/shared/chat/layout.ts
@@ -3103,6 +3038,27 @@ var PetShared = (function(exports) {
 			close
 		};
 	}
+	// src/shared/pet-state.ts
+	/** 宠物顶层四态。 */
+	const PET_STATES = [
+		"idle",
+		"normal",
+		"asking",
+		"working"
+	];
+	/**
+	* 由睡觉与工作档位派生宠物顶层四态。
+	*
+	* @param input - 睡眠标记与当前工作档位。
+	* @returns 四态之一；闲置优先于一切，提问只认 waiting 档。
+	*/
+	function derivePetState(input) {
+		if (input.sleeping) return "idle";
+		const state = input.workState;
+		if (state === null || state === void 0) return "normal";
+		if (state === "waiting") return "asking";
+		return "working";
+	}
 	// src/shared/focus.ts
 	/**
 	* 叫窗口与「打开软件」去向的共享判定：桌面 helper 与浏览器半侧共用同一份。
@@ -3335,7 +3291,6 @@ var PetShared = (function(exports) {
 	exports.MAX_STEP_DT = MAX_STEP_DT;
 	exports.MAX_THROW_SPEED = MAX_THROW_SPEED;
 	exports.MENU_CSS = MENU_CSS;
-	exports.MENU_DESKTOP_ONLY = MENU_DESKTOP_ONLY;
 	exports.MENU_LABELS = MENU_LABELS;
 	exports.MENU_ORDER = MENU_ORDER;
 	exports.MIN_REACHABLE_PX = MIN_REACHABLE_PX;
@@ -3346,6 +3301,7 @@ var PetShared = (function(exports) {
 	exports.PET_BOUNCE_E = PET_BOUNCE_E;
 	exports.PET_DISPLAYS = PET_DISPLAYS;
 	exports.PET_REF_WIDTH = PET_REF_WIDTH;
+	exports.PET_STATES = PET_STATES;
 	exports.PROJECT_EXTENSIONS = PROJECT_EXTENSIONS;
 	exports.RELEASE_STALE_MS = RELEASE_STALE_MS;
 	exports.RELEASE_WINDOW_MS = RELEASE_WINDOW_MS;
@@ -3384,7 +3340,6 @@ var PetShared = (function(exports) {
 	exports.absoluteFileAddress = absoluteFileAddress;
 	exports.anchorPixel = anchorPixel;
 	exports.applyMenuConfig = applyMenuConfig;
-	exports.balanceProvidersBranch = balanceProvidersBranch;
 	exports.bodyPixelBox = bodyPixelBox;
 	exports.boundingRect = boundingRect;
 	exports.bubbleMaxHeightPx = bubbleMaxHeightPx;
@@ -3398,10 +3353,10 @@ var PetShared = (function(exports) {
 	exports.clip = clip;
 	exports.collidePet = collidePet;
 	exports.createBubbleImageFromUrl = createBubbleImageFromUrl;
+	exports.derivePetState = derivePetState;
 	exports.distToRectSq = distToRectSq;
 	exports.easeTiltDeg = easeTiltDeg;
 	exports.estimateReleaseVelocity = estimateReleaseVelocity;
-	exports.fetchBalanceProviders = fetchBalanceProviders;
 	exports.fetchState = fetchState;
 	exports.filePromptBubbleText = filePromptBubbleText;
 	exports.fitWindowInArea = fitWindowInArea;

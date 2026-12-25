@@ -10,6 +10,7 @@
  *
  * @module dsh-pet/src/host/work-status
  */
+import { parseToolQuestions } from './notify-events.ts';
 
 /** 工作状态档位（数组索引 = events.workStatus 档位；顺序与 shared/work-status.ts 一致）。 */
 export const HOST_WORK_STATUS_STATES = ['thinking', 'working', 'result', 'waiting', 'success', 'error'] as const;
@@ -118,17 +119,65 @@ export function currentTaskFromTodo(event: {
     if (t?.status === 'in_progress') current = t;
   }
   if (!current) current = todos.find((t) => t?.status === 'pending');
-  const content = String(current?.content ?? '').trim();
-  if (!content) return null;
   // 按码点切，避免把代理对（emoji 等）截成半个字符
+  return clipTaskText(String(current?.content ?? ''));
+}
+
+/** 按码点截断：气泡最大宽度有限，过长会把气泡撑成多行盖住宠物。 */
+function clipTaskText(text: string): string | null {
+  const content = text.trim();
+  if (!content) return null;
   const points = Array.from(content);
   return points.length > TASK_TEXT_MAX ? `${points.slice(0, TASK_TEXT_MAX).join('')}…` : content;
 }
 
-/** 工作状态快照（= /state 里 sections.workStatus 的 data）：state 为主状态；task 为 todo 详情（可 null）。 */
+/**
+ * ask_user_question 的 arguments → 问题文本（多个问题以「；」连接）。
+ * 解析复用通知侧同一份（parseToolQuestions）：只取 question 字段，解析失败 / 无有效问题 → null。
+ */
+function questionTextFromArgs(args: unknown): string | null {
+  const questions = parseToolQuestions(args);
+  if (!questions) return null;
+  const texts: string[] = [];
+  for (const item of questions) {
+    const text = typeof item?.question === 'string' ? item.question.trim() : '';
+    if (text) texts.push(text);
+  }
+  return texts.length > 0 ? clipTaskText(texts.join('；')) : null;
+}
+
+/**
+ * approval/asked 的载荷 → 等待批准的提示文本；与通知同口径「需要批准：工具「X」：原因」。
+ * 无工具名与原因时返回 null，由消费端回落到配置的档位文案。
+ */
+function approvalPromptText(data: Record<string, unknown> | undefined): string | null {
+  const toolName = typeof data?.toolName === 'string' ? data.toolName.trim() : '';
+  const reason = typeof data?.reason === 'string' ? data.reason.trim() : '';
+  const detail = toolName ? `工具「${toolName}」${reason ? `：${reason}` : ''}` : reason;
+  return detail ? clipTaskText(`需要批准：${detail}`) : null;
+}
+
+/**
+ * 提问（waiting 档）的气泡提示文本：用户实际要回答的问题或要批准的请求。
+ * 取不到（事件缺字段 / 解析失败）→ null，由消费端回落到配置的 workStatusTexts[3]。
+ */
+export function waitingPromptText(event: {
+  type?: string;
+  data?: Record<string, unknown> & { name?: unknown; arguments?: unknown; toolName?: unknown; reason?: unknown };
+}): string | null {
+  if (event?.type === 'tool/call' && String(event.data?.name ?? '') === USER_QUESTION_TOOL) {
+    return questionTextFromArgs(event.data?.arguments);
+  }
+  if (event?.type === 'approval/asked') {
+    return approvalPromptText(event.data as Record<string, unknown> | undefined);
+  }
+  return null;
+}
+
+/** 工作状态快照（= /state 里 sections.workStatus 的 data）：state 为主状态；task 为气泡详情（可 null）。 */
 export interface WorkStatusSnapshot {
   state: HostWorkStatusState | null; // null = 尚无会话活动（空闲）
-  task: string | null; // 当前任务详情（todo/write 提供，可 null）
+  task: string | null; // 当前气泡详情：todo 清单 / 工具动作 / 提问（waiting 时）
   /** 当前展示条目所属会话；空闲或外部槽（`api`）时为 null，客户端据此决定气泡能不能点。 */
   sessionId: string | null;
   ts: number; // 最近一次变化的时间戳（轮询侧据此检测变化）

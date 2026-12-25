@@ -17,7 +17,7 @@ export const es: Record<Key, string> = {
   avatarUploading: 'Subiendo…',
   avatarUploaded: 'Avatar actualizado',
   petCardHint:
-    'Ajustes por mascota: nombre / tamaño / visualización / esquina / márgenes / los cuatro interruptores de funciones. Pulsa "Guardar" abajo para aplicar al instante.',
+    'Ajustes por mascota: nombre / tamaño / visualización / esquina / márgenes / los dos interruptores de funciones. Pulsa "Guardar" abajo para aplicar al instante.',
   globalTitle: 'Interruptores globales',
   globalHint:
     'Compartidos por todas las mascotas (un pet pack puede sobrescribirlos en el archivo de su propio tipo). Estos interruptores solo cambian el estado local y se escriben en la configuración del usuario al "Guardar" (nunca al instante); las notificaciones del sistema se vuelven a leer justo después de guardar, sin necesidad de recargar la página.',
@@ -26,30 +26,13 @@ export const es: Record<Key, string> = {
   marginXHint: 'Distancia horizontal desde la esquina elegida (px); puede ser cualquier número.',
   marginYHint: 'Distancia vertical desde la esquina elegida (px); puede ser cualquier número.',
   // 「/」命令菜单的行标题（图标由 app.ts 经 command-faces.ts 补上）。
-  'cmd.chat': 'Chat',
   'cmd.pet': 'Mascota',
-  'cmd.balance': 'Saldo',
-  'shortcut.open': 'Abrir el chat de la mascota',
-  'shortcut.chat': 'Abrir la ventana de chat',
-  'shortcut.hear': 'Entrada de voz',
-  'shortcut.capture': 'Captura de pantalla al chat',
   shortcutCardTitle: 'Atajos',
   shortcutCardHint: 'Al expandir hay dos grupos: atajos de la mascota y atajos globales.',
-  shortcutRowChat: 'Abrir chat',
-  shortcutRowHold: 'Mantener para hablar',
-  shortcutRowHear: 'Entrada de voz',
-  shortcutRowCapture: 'Captura de pantalla',
-  shortcutRowPaste: 'Pegar imagen',
-  shortcutRowTodo: 'Tareas',
-  shortcutRowNote: 'Notas',
   shortcutRowSleep: 'Dormir / despertar',
-  shortcutRowSidebar: 'Abrir el chat lateral',
   shortcutGroupPet: 'Atajos de la mascota',
   shortcutGroupPetHint:
     'En la web basta con pasar el puntero sobre la mascota. En la ventana del escritorio hay que hacer clic en la mascota para que reciba el foco del teclado.',
-  shortcutGroupGlobal: 'Atajos globales',
-  shortcutGroupGlobalHint:
-    'Los distribuye DSH en la web y en la ventana del escritorio; se cambian en Ajustes → General → Atajos.',
   petsLabel: 'Mascotas',
   add: 'Agregar mascota',
   remove: 'Eliminar',
@@ -67,22 +50,12 @@ export const es: Record<Key, string> = {
   nameLabel: 'Nombre',
   nameHint:
     'Se muestra al pasar el cursor y se añade a las personas de la IA ("tu nombre es X"). Se permiten duplicados; si se deja vacío, se usa el id de la mascota.',
-  personaLabel: 'Persona (opcional)',
-  personaHint:
-    'Solo afecta a esta mascota. Déjalo vacío para seguir la persona de la entrada: el texto gris del cuadro es exactamente ese contenido. El system que se envía al modelo = este texto + una línea añadida con "tu nombre es <nombre>" + el contexto de la hora actual, así que no repitas aquí el nombre ni la fecha.',
-  personaCount: '{n} caracteres',
-  balanceEnabled: 'Saldo',
-  balanceEnabledHint:
-    'Cuando está activado, esta mascota reproduce la animación de saldo y muestra el globo; el saldo se actualiza en segundo plano por temporizador (30 min por defecto). Al apagarlo deja de actualizarse solo; el clic derecho sigue funcionando.',
-  whisperEnabled: 'Susurros',
-  whisperEnabledHint:
-    'Cuando está activado, esta mascota genera una frase con IA periódicamente y reproduce la animación de susurro (persona = el campo de abajo; 5 min por defecto); al apagarlo también se detiene el hablar dormido.',
   workStatusEnabled: 'Estado de trabajo',
   workStatusEnabledHint:
     'Cuando está activado, esta mascota sigue el estado de trabajo de DSH: pensando / trabajando / esperando confirmación / terminado / error cambian la animación y muestran globos (el pool está en la configuración de nivel superior; solo escucha, no llama al modelo).',
   fixedEnabled: 'Fijar en el sitio',
   fixedEnabledHint:
-    'Cuando está activado, la cadena aleatoria ya no gira ni aleja a esta mascota: solo se reproducen acciones de reposo y en el sitio. Las selecciones con clic derecho, los disparos por API y las animaciones de saldo / susurro / estado de trabajo no se ven afectados.',
+    'Cuando está activado, la cadena aleatoria ya no gira ni aleja a esta mascota: solo se reproducen acciones de reposo y en el sitio. Las selecciones con clic derecho, los disparos por API y las animaciones de estado de trabajo no se ven afectados.',
   displayLabel: 'Mostrar mascota',
   displayHint: 'Activado = visible en el navegador y en el escritorio; desactivado = oculto en todas partes. No hay que elegir lado: el escritorio muestra la mascota de escritorio y el navegador la web.',
   'display.both': 'Visible',
@@ -110,10 +83,6 @@ export const es: Record<Key, string> = {
     'La configuración del usuario puede sobrescribir las mascotas / los pools de animación / los pesos; recarga o reinicia para aplicarlo: recarga la página en el navegador, o haz clic derecho en una mascota de escritorio → "Recargar configuración" (reconstruye todas las ventanas de mascotas de escritorio). La configuración predeterminada es la referencia completa.',
   defaultConfig: 'Configuración predeterminada (solo lectura, referencia completa)',
   userConfig: 'Configuración del usuario (sobrescrituras personalizadas)',
-  todosFile:
-    'Datos de tareas (texto de la lista, hora de vencimiento y estado de completado; borrarlo vacía todas las tareas)',
-  notesFile:
-    'Datos de notas (título, texto, categoría, estado de fijado/archivado y tarea vinculada; borrarlos vacía todas las notas)',
   animationDir: 'Directorio de recursos de animación (añade o personaliza animaciones aquí)',
   logFile: 'Archivo de registro (para diagnóstico; se puede vaciar)',
   logFileNote:
@@ -152,59 +121,12 @@ export const es: Record<Key, string> = {
   clickSoundToggle: 'Sonido al hacer clic',
   clickSoundToggleHint:
     'Reproduce el sonido de clic integrado (assets/sound/click-duck.wav, volumen 0.5) al hacer clic en una mascota; los clics repetidos en menos de 100 ms solo suenan una vez, así que varias mascotas nunca se superponen. Desactívalo para silencio total. Se escribe en la configuración del usuario al Guardar.',
-  chatAnimationToggle: 'Acciones en el chat',
-  chatAnimationToggleHint:
-    'Cuando está activado, la petición de chat lleva la lista de animaciones que se pueden representar (todas las acciones de animations.categories): si el modelo considera que la frase realmente representa una, la mascota la ejecuta en el acto; si no, responde solo con texto. Tokens: cada mensaje lleva la lista completa; desactivado no se adjunta nada. Valor predeterminado global para todas las mascotas (un pet pack puede sobrescribirlo en su propio archivo de configuración).',
   confineToggle: 'Limitar a la pantalla actual',
   confineToggleHint:
     'Varios monitores: cuando está activado, la mascota solo se mueve dentro de la pantalla en la que está: una mascota lanzada rebota únicamente dentro de la pantalla donde se soltó (las uniones entre pantallas actúan como muros, así que nunca vuela al monitor vecino), y el vagabundeo autónomo solo camina dentro de la pantalla actual (el paso que cruzaría la unión se cancela). Desactívalo para permitir vuelos y caminatas entre pantallas. Solo afecta al modo escritorio: el overlay del navegador ya se queda dentro del viewport.',
   trayToggle: 'Bandeja del sistema',
   trayToggleHint:
     'Muestra un icono en la bandeja (área de notificaciones en Windows, barra de menús en macOS) cuando el modo escritorio está activo. Lista todas las mascotas de la configuración y alterna cada una entre escritorio y web/ninguno, incluidas las que ahora no están en el escritorio y no tienen ventana donde hacer clic derecho. Con esto desactivado, para devolver una mascota al escritorio hay que abrir el navegador (la página de configuración o el clic derecho sobre la mascota web). Windows ya oculta los iconos de terceros en «iconos ocultos». Solo afecta al modo escritorio.',
-  voiceTitle: 'Voz',
-  voiceHint:
-    'Cuatro interruptores y una voz: cada tipo de locución tiene su propio interruptor y ninguno depende de otro. Todo desactivado por defecto; se escribe en la configuración del usuario al "Guardar" (nunca al instante).',
-  voiceEnabled: 'Locutar susurros manuales',
-  voiceEnabledHint:
-    'Locuta los susurros lanzados desde el menú contextual o un comando de barra, y también las respuestas del chat. El botón de altavoz del panel de chat locuta una sola frase en cuanto lo pulsas. Solo afecta a si se produce sonido: los globos, la memoria del chat y las notificaciones emergentes del sistema no cambian; un fallo de síntesis se registra y nunca interrumpe la conversación.',
-  voiceWhisperEnabled: 'Locutar susurros',
-  voiceWhisperEnabledHint:
-    'Locuta el susurro generado periódicamente. Desactivado por defecto: los susurros son narración de fondo y no deberían sonar sin pedirlo.',
-  voiceTodoEnabled: 'Locutar recordatorios de tareas',
-  voiceTodoEnabledHint:
-    'Locuta el recordatorio de una tarea cuando vence (el globo sigue apareciendo; esto solo decide si se locuta). Desactivado por defecto.',
-  voiceNotifyEnabled: 'Locutar estado de trabajo',
-  voiceNotifyEnabledHint:
-    'Locuta una frase configurada de estado de trabajo cuando una tarea termina, falla o espera tu confirmación. Igual que las notificaciones del sistema, solo locuta cuando no estás en esta página (otra aplicación, sin foco, minimizada): no interrumpe mientras miras la pantalla. Solo se locuta la frase configurada, nunca el detalle de la tarea. Desactivado por defecto.',
-  voiceNameLabel: 'Voz',
-  voiceNameHint:
-    'Qué voz lee el texto. Las voces provienen de la implementación de síntesis; aparecen más al instalar otra.',
-  memoryTitle: 'Memoria a largo plazo',
-  memoryHint:
-    'Qué implementación de memoria atiende el chat. La dirección y el token de abajo son de PowerContext y se ocultan con otras implementaciones.',
-  memoryProviderLabel: 'Memoria a largo plazo',
-  memoryProviderHint:
-    'Qué implementación de memoria usan las conversaciones. La integrada solo lleva la ventana reciente; aparecen más opciones al instalar un plugin de memoria de terceros. El id elegido se guarda en la configuración y, si no existe, se vuelve a la integrada dejando un registro.',
-  powercontextEndpointLabel: 'Dirección de PowerContext',
-  powercontextEndpointHint: 'Dirección raíz de tu servidor PowerContext local, por ejemplo http://127.0.0.1:8000.',
-  powercontextTokenLabel: 'Token de acceso',
-  powercontextTokenHint:
-    'Déjalo vacío si el servidor no tiene autenticación. El token solo vive en la configuración local y nunca llega a los registros.',
-  optimizeQuery: 'Optimización de consultas',
-  optimizeQueryHint:
-    'Al activarlo, un modelo reescribe tu frase como consulta de búsqueda y adjunta los dos últimos turnos para resolver referencias. Desactivado por defecto: las referencias suelen apuntar a lo que se acaba de decir y esos turnos ya están en el historial.',
-  balanceTitle: 'Saldo',
-  balanceHint: 'Qué proveedor consulta el saldo; por defecto sigue al proveedor de chat actual.',
-  balanceProviderLabel: 'Proveedor del saldo',
-  balanceProviderHint:
-    'Qué proveedor consulta el saldo. Por defecto sigue al proveedor de chat y reutiliza su clave guardada; si eliges uno concreto, usa la clave guardada de ese proveedor. Las opciones salen de los proveedores registrados, así que solo aparecen más con plugins de saldo de terceros.',
-  balanceProviderFollow: 'Seguir el proveedor de chat',
-  speechProviderLabel: 'Reconocimiento de voz',
-  speechProviderHint:
-    'Qué implementación transcribe la grabación. Solo aparecen varias opciones si hay un complemento de entrada de voz instalado; la elección se guarda y un proveedor ausente falla en vez de cambiarse solo.',
-  voiceVolumeLabel: 'Volumen',
-  voiceVolumeHint:
-    'Volumen de reproducción como decimal 0–1: 1 es el volumen máximo (100 %) y 0 silencia. Solo cambia la intensidad y no vuelve a sintetizar el audio, así que ajustarlo no tiene coste extra. Los cuatro tipos de locución comparten este mismo volumen.',
   menuTitle: 'Menú contextual',
   menuHint:
      'Solo el primer nivel: un clic oculta y otro lo vuelve a añadir al final; arrastra el tirador ⠿ para ordenar. Los pools de acciones no cambian.',
@@ -212,16 +134,7 @@ export const es: Record<Key, string> = {
   menuShown: 'Mostrados',
   menuHidden: 'Ocultos',
   menuReset: 'Restaurar',
-  menuDesktop: 'Escritorio',
   menuGrip: 'Arrastrar para ordenar',
-  environmentTitle: 'Entorno y ubicación',
-  environmentHint: 'Qué ciudad se usa para la meteorología. Los cambios se guardan con «Guardar».',
-  environmentCityLabel: 'Ciudad',
-  environmentCityHint: 'Escribe un nombre de ciudad: forma corta u oficial completa.',
-  environmentCityPlaceholder: 'Vacío = automático',
-  environmentDetect: 'Detectar',
-  environmentDetected: 'Rellenado: {city}',
-  environmentDetectFailed: 'No se pudo detectar: escribe la ciudad a mano',
   cardReset: 'Restaurar valores',
   confirmReset:
     '¿Restaurar valores? Los campos de esta tarjeta volverán a los valores predeterminados incluidos y se guardarán de inmediato; perderás los cambios de esta tarjeta.',
@@ -276,12 +189,6 @@ export const es: Record<Key, string> = {
   fontSizeLabel: 'Tamaño de fuente (px)',
   fontSizeHint:
     'Tamaño del texto del globo; el tooltip y las líneas pequeñas dentro del globo se escalan en proporción. Rango 4–200.',
-  notePanelScaleLabel: 'Tamaño del panel de notas',
-  notePanelScaleHint:
-    'Solo afecta al tamaño del panel de notas: compacto / estándar / amplio cambian el tamaño del panel (más líneas a la vista); el tamaño del texto sigue dependiendo del ajuste de arriba. Los bocadillos y la lista de tareas no cambian.',
-  'notePanelScale.compact': 'Compacto',
-  'notePanelScale.standard': 'Estándar',
-  'notePanelScale.loose': 'Amplio',
   fontFollowToggle: 'Escalar la fuente con el tamaño de la mascota',
   fontFollowToggleHint:
     'Activado (predeterminado): la fuente crece con la mascota; con 462 px de ancho es exactamente el tamaño de arriba. Desactivado: el tamaño queda fijo sin importar el tamaño de la mascota.',
@@ -294,31 +201,6 @@ export const es: Record<Key, string> = {
   'font.simsun': 'SimSun',
   'font.comic': 'Comic Sans MS',
   'font.system': 'Predeterminada del sistema',
-  modelTitle: 'Chat y modelos',
-  modelHint:
-    'Qué modelo usa cada uno de susurros y chat, y cuánto historial lleva cada solicitud de chat. "Seguir la conversación actual" usa el modelo de tu conversación actual (predeterminado). Valor predeterminado global: se aplica a todas las mascotas y un pet pack puede sobrescribirlo en el archivo de su propio tipo. Las opciones vienen de la misma fuente que el selector de modelos de DSH y el host las sirve en vivo.',
-  modelFollow: 'Seguir la conversación actual',
-  modelSearch: 'Buscar modelos…',
-  modelEmpty: 'No hay modelos que coincidan.',
-  modelNoModels: 'No hay modelos disponibles.',
-  modelLoading: 'Actualizando la lista de modelos…',
-  modelTriggerAria: 'Seleccionar modelo, actual {model}',
-  modelUnknown: ' (configuración actual, no está en la lista)',
-  modelNone: 'Este proveedor no tiene modelos disponibles',
-  whisperModelLabel: 'Modelo de susurros',
-  chatModelLabel: 'Modelo de chat',
-  modelFieldHint:
-    '"Seguir la conversación actual" usa el modelo de la conversación; si el modelo elegido falla, se vuelve al modelo de la conversación y se reintenta una vez.',
-  invalidModel:
-    'Revisa la configuración del modelo: elige proveedor y modelo, o deja ambos vacíos (seguir la conversación actual).',
-  modelCatalogFailed:
-    'No se pudo cargar la lista de modelos (recarga la página para reintentar); tus valores actuales se conservan tal cual.',
-  chatMemory: 'Rondas de historial del chat',
-  chatMemoryHint:
-    'Cuántas rondas recientes lleva cada solicitud de chat (1 ronda = 1 pregunta + 1 respuesta; 0 = sin historial, cada mensaje empieza de cero). La memoria en sí lo guarda todo: esto solo decide cuánto entra en el contexto; más rondas recuerdan más y gastan más tokens. Valor predeterminado global, compartido por todas las mascotas (un pet pack puede sobrescribirlo en el archivo de su propio tipo).',
-  invalidChatMemory: 'Revisa las rondas de historial del chat: debe ser un número ≥ 0.',
-  invalidNotePanelScale:
-    'El tamaño del panel de notas debe ser un número positivo (0,8–1,5; los valores fuera de rango se ajustan).',
   notifyTest: 'Probar notificación',
   notifyTestOk: 'Notificación de prueba enviada; mírala abajo a la derecha del escritorio.',
   notifyDenyUnsupported: 'Este entorno no admite notificaciones del sistema (no hay API Notification).',

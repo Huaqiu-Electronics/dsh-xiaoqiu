@@ -55,7 +55,7 @@ function scanPetFiles(petDir: string): PetFileEntry[] {
 /**
  * 按条目 key（= 文件名前缀 = 素材根）定位文件宠物的实际文件与磁盘原对象。
  * 写路径（POST /pet-display）改文件宠物的 display 时，既要写回它自己的配置文件，也要拿该文件的
- * existing 做透传保留，否则手改的 whisperPrompt / animations 会被白名单重建抹掉。
+ * existing 做透传保留，否则手改的 animations 等字段会被白名单重建抹掉。
  * 扩展名不写死（.json 或 .jsonc），写错就会新建一个空配置；前缀不存在 → undefined。
  */
 export function readPetConfigEntry(
@@ -86,7 +86,7 @@ export function readAllConfig(paths: ConfigPaths): Record<string, Record<string,
   out.main = mergeEntry(base, mainOverlay, 'main-config.jsonc', basePets, seenIds);
 
   // 文件宠物条目：pet/<名>-config.json，一个文件一个条目（key = 文件名前缀 = 素材根）。
-  // 基座 = 内置默认，但白名单字段（用户级成本/偏好/环境）取用户层——「全局默认 + 种类可覆盖」。
+  // 基座 = 内置默认，但白名单字段（用户级手感 / 偏好参数）取用户层——「全局默认 + 种类可覆盖」。
   const filePetBase = packBase(base, mainOverlay);
   for (const file of scanPetFiles(paths.petDir)) {
     const parsed = readJsonc(file.path);
@@ -124,8 +124,7 @@ export function flattenPetList(merged: Record<string, Record<string, unknown>>):
 }
 
 /** 在完成品聚合里按实例 id 定位宠物及其所属条目（host 内部消费索引）：
- *  条目 key 即素材根（assetRoot）；条目级字段（whisperPrompt/chatMemoryRounds/animations）随条目取
- *  （唯一例外：whisperPrompt 可被实例覆盖——调用方要生效值请走 ./persona 的 petPersona，别直接读 conf）。 */
+ *  条目 key 即素材根（assetRoot）；条目级字段（animations 等）随条目取。 */
 export function findPetInstance(
   merged: Record<string, Record<string, unknown>>,
   petId: string,

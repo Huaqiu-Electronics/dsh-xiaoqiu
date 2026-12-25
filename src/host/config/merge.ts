@@ -11,8 +11,8 @@ import { normalizeDisplay } from '../../shared/config.ts';
 import { topFieldValid } from './validate.ts';
 
 /**
- * 文件宠物条目的合并基座：内置默认 + 白名单字段改用用户层的值。这些字段是用户级成本/偏好/
- * 环境/节奏参数，不是种类属性，用户在设置页改一次应让所有宠物（含 pet pack）都生效。
+ * 文件宠物条目的合并基座：内置默认 + 白名单字段改用用户层的值。这些字段是用户级手感 / 偏好参数，
+ * 不是种类属性，用户在设置页改一次应让所有宠物（含 pet pack）都生效。
  * 语义仍是「种类可覆盖」：种类文件顶层写了自己的值就走 overlay 覆盖；用户层写了但非法的值直接跳过。
  */
 export function packBase(
@@ -162,37 +162,15 @@ function mergePet(
     name,
     size: petNumber(p.size, base.size, 1, label, 'size', id),
     ...petSizePercentField(p.sizePercent, base.sizePercent, label, id),
-    balanceEnabled: petBool(p.balanceEnabled, base.balanceEnabled, label, 'balanceEnabled', id),
-    whisperEnabled: petBool(p.whisperEnabled, base.whisperEnabled, label, 'whisperEnabled', id),
     workStatusEnabled: petBool(p.workStatusEnabled, base.workStatusEnabled, label, 'workStatusEnabled', id),
     fixedEnabled: petBool(p.fixedEnabled, base.fixedEnabled, label, 'fixedEnabled', id),
     // display 只有两态（both = 显示 / none = 隐藏）：老配置里的 web / desktop 读入即当显示，
-// 不能让"只在一端出现"的历史值在自动检测模型下把宠物藏起来。
+    // 不能让"只在一端出现"的历史值在自动检测模型下把宠物藏起来。
     display: normalizeDisplay(p.display ?? base.display),
     position: {
       corner: petEnum(ownPos.corner, CORNER_SET, basePos.corner, label, 'position.corner', id),
       marginX: petNumber(ownPos.marginX, basePos.marginX, -Infinity, label, 'position.marginX', id),
       marginY: petNumber(ownPos.marginY, basePos.marginY, -Infinity, label, 'position.marginY', id),
     },
-    // 实例级人设（可选）：只放行非空字符串；没写 / 空串 / 纯空白 / null → 该键不出现在结果里
-    // （回落由消费端做：./persona 的 petPersona 取不到实例级就取条目顶层）；非字符串 → 告警 + 忽略。
-    // 这里刻意不填生效值：人设的默认值是所属条目那一份，一旦填进每只实例，/pet-display 写回就会把
-    // 「跟随条目」固化成显式覆盖——之后用户改条目人设，这些实例不再跟着变。
-    ...petPersonaField(p.whisperPrompt, label, id),
   };
-}
-
-/**
- * 实例级 whisperPrompt 的合并：写了非空字符串 → 原样带出；否则返回空对象（该键不出现）。
- * 显式写了非字符串（数字/对象/布尔）才算配置错误 → 告警一次并忽略（回落条目），与 petNumber 同口径。
- */
-function petPersonaField(own: unknown, label: string, id: string): { whisperPrompt?: string } {
-  if (typeof own === 'string') {
-    // 空串 / 纯空白 = 没写（设置页把输入框清空后提交的就是 ''，这是合法状态，不告警）
-    return own.trim() === '' ? {} : { whisperPrompt: own };
-  }
-  if (own !== undefined && own !== null) {
-    warnOnce(`${label}:whisperPrompt:${id}`, `宠物「${id}」的 whisperPrompt 非法，已忽略（回落所属条目人设）`);
-  }
-  return {};
 }

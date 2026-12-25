@@ -6,15 +6,14 @@
  * @module dsh-pet/src/shared/menu/tree
  */
 import { type Animations, type Category } from '../types.ts';
-import { MENU_LABELS } from './catalog.ts';
 import type { MenuBranch, MenuLeaf, MenuMoreItem, MenuNode } from './types.ts';
 
 /** 睡着时仍然放行的菜单动作：维护类、「叫醒它」本身，以及第三方菜单项。
  *  第三方要做什么由它自己决定——真去驱动宠物时会带占用锁调接口，宿主闸门在那一层再判
  *  （锁优先）。在渲染端先拦掉，等于让「更多」里的第三方入口在睡觉时整体失效。 */
-const SLEEP_ALLOWED_ACTIONS: readonly string[] = ['sleep', 'wake', 'home', 'set-display', 'reload', 'third-party'];
+const SLEEP_ALLOWED_ACTIONS: readonly string[] = ['sleep', 'wake', 'home', 'set-display', 'third-party'];
 
-/** 该菜单动作在睡着时是否放行（两端共用：对话弹窗、待办面板、动作点播都是渲染端行为，宿主闸门拦不到）。 */
+/** 该菜单动作在睡着时是否放行（两端共用：动作点播是渲染端行为，宿主闸门拦不到）。 */
 export const isSleepAllowedAction = (action: string | undefined): boolean =>
   action !== undefined && SLEEP_ALLOWED_ACTIONS.includes(action);
 
@@ -26,23 +25,8 @@ export const visibilityToggle = (visible: boolean): MenuLeaf =>
     ? { label: '隐藏小秋', action: 'set-display', display: 'none' }
     : { label: '显示小秋', action: 'set-display', display: 'both' };
 
-/** 「查询列表」子菜单：列出全部已注册的余额服务商，点一项就用那一家手动查一次。
- *  目录为空（一个服务商都没注册）时返回 null，菜单里不出现空的「查询列表」。 */
-export const balanceProvidersBranch = (providers: readonly { id: string; name: string }[]): MenuBranch | null =>
-  providers.length > 0
-    ? {
-        id: 'balance-list',
-        label: MENU_LABELS['balance-list'],
-        children: providers.map((provider): MenuLeaf => ({
-          label: provider.name,
-          action: 'show-balance-provider',
-          provider: provider.id,
-        })),
-      }
-    : null;
-
 /** 第三方菜单项统一收在这个一级菜单下（宿主自己的菜单项不进这里）。 */
-export const MORE_MENU_LABEL = MENU_LABELS.more;
+export const MORE_MENU_LABEL = '更多';
 
 /** 从 /state 的 sections.menu.data 里读出本端要显示的第三方菜单项。
  *  target 等于本端身份或 both 才收；target 缺失或不认识时按 both 处理——老宿主没有这个字段，
@@ -137,7 +121,7 @@ export function buildMenuTree(animations: Animations): MenuNode[] {
     if (names.length) groups.push({ label: EVENT_LABELS[key] ?? key, children: names.map(leaf) });
   }
   if (!groups.length) return [];
-  return [{ id: 'anim', label: MENU_LABELS.anim, children: groups }];
+  return [{ id: 'anim', label: '动作', children: groups }];
 }
 
 /** 该动画是否属于 noMirror 分类（文字类）：朝右镜像时点播前强制朝左，避免文字镜像。 */

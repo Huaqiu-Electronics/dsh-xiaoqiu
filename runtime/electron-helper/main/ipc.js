@@ -1,5 +1,5 @@
 'use strict';
-const { BrowserWindow, desktopCapturer, screen } = require('electron');
+const { BrowserWindow, screen } = require('electron');
 const { activateLinuxBrowser } = require('../linux-activate.js');
 const { decideWindowIgnore } = require('../pointer-target.js');
 /**
@@ -93,7 +93,7 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || win.isDestroyed()) return;
     const input = petWindows.state.inputRegions.get(win.id);
-    // 渲染端的旧 menuOpen/chatOpen 守卫会请求整窗可交互；这里按真实光标和控件矩形裁定。
+    // 渲染端的 menuOpen 守卫会请求整窗可交互；这里按真实光标和控件矩形裁定。
     const ignoring =
       interactive && input && petWindows.state.inputBusy.get(win.id)
         ? decideWindowIgnore(
@@ -126,16 +126,6 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
     );
     petWindows.state.inputRegions.set(win.id, { dragging: input.dragging === true, rects });
     petWindows.syncWindowShape?.(win);
-  });
-
-  // 文本输入框拿到 DOM 焦点不等于窗口拿到键盘焦点：窗口是 showInactive 显示的，从不主动请求焦点，
-  // 于是光标在闪、按键却落到上一个窗口（Linux/X11 上必现）。这里补一次激活请求；
-  // 已聚焦或已销毁时跳过，避免把焦点从别的应用抢过来。
-  ipcMain.on('pet:request-keyboard-focus', (event) => {
-    const win = BrowserWindow.fromWebContents(event.sender);
-    if (!win || win.isDestroyed() || win.isFocused()) return;
-    win.focus();
-    win.webContents.focus();
   });
 
   // 菜单首项里的「打开网站」：交给系统默认浏览器（等效网页里 Ctrl+点击链接），不建专属窗口——
@@ -199,28 +189,6 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
     focusDesktopApp(scheme).catch((error) => {
       console.warn('[dsh-pet-desktop-helper] focus host failed:', error && error.message);
     });
-  });
-
-  /**
-   * 截一帧桌面：只取宠物所在那块屏，按物理像素请求缩略图，回一次 JPEG base64。
-   * 不做流、不落盘；渲染端拿到后与上传图片走同一条预算编码。
-   */
-  ipcMain.handle('pet:capture-screen', async (event) => {
-    const win = BrowserWindow.fromWebContents(event.sender);
-    const display = win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay();
-    const scale = display.scaleFactor || 1;
-    const size = {
-      width: Math.max(1, Math.min(4096, Math.round(display.size.width * scale))),
-      height: Math.max(1, Math.min(4096, Math.round(display.size.height * scale))),
-    };
-    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
-    // display_id 是字符串；取不到对应屏时退回第一块，总比"点了没反应"好
-    const source = sources.find((item) => String(item.display_id) === String(display.id)) ?? sources[0];
-    if (!source || source.thumbnail.isEmpty()) return null;
-    const thumbnail = source.thumbnail;
-    const { width, height } = thumbnail.getSize();
-    const data = thumbnail.toJPEG(85).toString('base64');
-    return { mediaType: 'image/jpeg', data, width, height, bytes: Math.floor((data.length * 3) / 4) };
   });
 }
 

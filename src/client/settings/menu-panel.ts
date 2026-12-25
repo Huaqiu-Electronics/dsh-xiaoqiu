@@ -146,9 +146,6 @@ export function makeMenuPanel(rt: SettingsRuntime): FunctionComponent<MenuPanelP
               })
             : null,
           h('span', { key: 'n', className: 'dsh-pet-cfg__menuName', children: row.label }),
-          row.desktopOnly
-            ? h('span', { key: 't', className: 'dsh-pet-cfg__menuTag', children: t('menuDesktop') })
-            : null,
         ],
       });
 

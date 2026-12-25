@@ -19,8 +19,6 @@ const BASE = {
       id: 'main',
       name: '主宠',
       size: 462,
-      balanceEnabled: false,
-      whisperEnabled: false,
       workStatusEnabled: false,
       fixedEnabled: false,
       display: 'both',
@@ -125,8 +123,8 @@ describe('readDefaultConfig', () => {
   test('不叠用户层：用户层独有的顶层键不出现在默认结果里', () => {
     withPaths((paths) => {
       writeFileSync(paths.defaultFile, JSON.stringify(BASE));
-      writeFileSync(paths.userFile, JSON.stringify({ eventsRefreshSec: { whisper: 600 } }));
-      assert.equal('eventsRefreshSec' in readDefaultConfig(paths), false, '默认结果只来自包内文件');
+      writeFileSync(paths.userFile, JSON.stringify({ sleepStartTexts: ['仅用户层的台词'] }));
+      assert.equal('sleepStartTexts' in readDefaultConfig(paths), false, '默认结果只来自包内文件');
     });
   });
 

@@ -29,9 +29,6 @@ const defaults = {
       ceilingBounce: false,
       petCollision: false,
     },
-    whisperModel: { provider: '', model: '' },
-    chatModel: { provider: '', model: '' },
-    chatMemoryRounds: 5,
   },
 };
 const customized = {
@@ -39,9 +36,6 @@ const customized = {
     ...defaults.main,
     notificationsEnabled: false,
     confineToScreen: true,
-    chatMemoryRounds: 19,
-    whisperModel: { provider: 'test', model: 'model' },
-    chatModel: { provider: 'test', model: 'model' },
     physics: { ...defaults.main.physics, gravity: 1200, throwPower: 2, ceilingBounce: true, petCollision: true },
   },
 };
@@ -229,7 +223,7 @@ for (const failure of ['http', 'network', 'malformed', 'null']) {
 test('Sync updates all controls so a subsequent Save preserves the restored defaults', async (t) => {
   const { page, writes } = await open(t);
   await save(page);
-  assert.equal(writes[0].chatMemoryRounds, 19);
+  assert.equal(writes[0].notificationsEnabled, false);
   await page.getByRole('button', { name: 'Sync', exact: true }).click();
   await page.getByRole('button', { name: 'Sync', exact: true }).last().click();
   await save(page);
@@ -265,22 +259,3 @@ for (const lang of ['en', 'zh']) {
     });
   }
 }
-
-test('model picker remains anchored while the responsive settings panel is scrolled', async (t) => {
-  const { page, writes } = await open(t, { viewport: { width: 900, height: 700 } });
-  const trigger = page.locator('.dsh-pet-mp__trigger').first();
-  await trigger.click();
-  const panel = page.getByRole('menu');
-  await panel.waitFor();
-  for (const scrollY of [0, 120]) {
-    await page.evaluate((y) => window.scrollTo(0, y), scrollY);
-    await page.waitForFunction(() => {
-      const trigger = document.querySelector('.dsh-pet-mp__trigger').getBoundingClientRect();
-      const panel = document.querySelector('.dsh-pet-mp__panel').getBoundingClientRect();
-      return Math.abs(panel.left - trigger.left) < 2 && panel.top >= 0 && panel.bottom <= innerHeight;
-    });
-  }
-  await page.getByRole('menuitemradio', { name: 'Follow current conversation' }).click();
-  await save(page);
-  assert.deepEqual(writes[0].whisperModel, { provider: '', model: '' });
-});

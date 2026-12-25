@@ -16,7 +16,7 @@ export const en: Record<Key, string> = {
   avatarUploading: 'Uploading…',
   avatarUploaded: 'Avatar updated',
   petCardHint:
-    'Per-pet settings: name / size / display / corner / offsets / the four feature switches. Click "Save" at the bottom to apply instantly.',
+    'Per-pet settings: name / size / display / corner / offsets / the two feature switches. Click "Save" at the bottom to apply instantly.',
   globalTitle: 'Global switches',
   globalHint:
     'Shared by every pet (a pet pack may override them in its own kind file). These switches only change local state and are written to the user config on "Save" (never written immediately); system notifications re-read right after saving, no page refresh needed.',
@@ -24,30 +24,13 @@ export const en: Record<Key, string> = {
   marginXHint: 'Horizontal distance from the chosen corner (px); any number.',
   marginYHint: 'Vertical distance from the chosen corner (px); any number.',
   // 「/」命令菜单的行标题（图标由 app.ts 补上）。
-  'cmd.chat': 'Chat',
   'cmd.pet': 'Pet',
-  'cmd.balance': 'Balance',
-  'shortcut.open': 'Open pet chat',
-  'shortcut.chat': 'Open chat bubble',
-  'shortcut.hear': 'Voice input',
-  'shortcut.capture': 'Screenshot to chat',
   shortcutCardTitle: 'Shortcuts',
   shortcutCardHint: 'Two groups once expanded: pet shortcuts and global shortcuts.',
-  shortcutRowChat: 'Open chat',
-  shortcutRowHold: 'Hold to talk',
-  shortcutRowHear: 'Voice input',
-  shortcutRowCapture: 'Screenshot',
-  shortcutRowPaste: 'Paste image',
-  shortcutRowTodo: 'Todo list',
-  shortcutRowNote: 'Notes',
   shortcutRowSleep: 'Sleep / wake',
-  shortcutRowSidebar: 'Open sidebar chat',
   shortcutGroupPet: 'Pet shortcuts',
   shortcutGroupPetHint:
     'On the web, hovering the pet is enough. In the desktop pet window, click the pet first so it takes keyboard focus.',
-  shortcutGroupGlobal: 'Global shortcuts',
-  shortcutGroupGlobalHint:
-    'Dispatched by DSH in the web app and the desktop window; rebind them in Settings → General → Shortcuts.',
   petsLabel: 'Pets',
   add: 'Add pet',
   remove: 'Remove',
@@ -65,22 +48,12 @@ export const en: Record<Key, string> = {
   nameLabel: 'Name',
   nameHint:
     'Shown on hover and added to AI personas ("your name is X"). Duplicates allowed; empty falls back to the pet id.',
-  personaLabel: 'Persona (optional)',
-  personaHint:
-    'Applies to this pet only. Leave empty to follow the entry persona — the grey text inside the box is exactly that. The system prompt actually sent = this text + an appended 「your name is "<name>"」 line + the current time context, so do not repeat the name or the date here.',
-  personaCount: '{n} chars',
-  balanceEnabled: 'Balance',
-  balanceEnabledHint:
-    'When enabled, this pet plays balance animations and shows the balance bubble; the balance is refreshed in the background on a timer (30 min by default). Turning it off stops that refresh — right-click balance check still works.',
-  whisperEnabled: 'Whisper',
-  whisperEnabledHint:
-    'When enabled, this pet periodically generates a line via AI and plays the whisper animation (persona = the field below; 5 min by default); turning it off also stops sleep talk — right-click whisper still works.',
   workStatusEnabled: 'Work status',
   workStatusEnabledHint:
     'When enabled, this pet follows DSH work state: thinking / working / waiting / done / error switch animations and show bubbles (pool in top-level config; listening only, no model calls).',
   fixedEnabled: 'Pin in place',
   fixedEnabledHint:
-    'When enabled, the random chain no longer turns this pet or walks it away — only idle and in-place actions play. Right-click picks, API triggers and balance / whisper / work-status animations are unaffected.',
+    'When enabled, the random chain no longer turns this pet or walks it away — only idle and in-place actions play. Right-click picks, API triggers and work-status animations are unaffected.',
   displayLabel: 'Show pet',
   displayHint: 'On = shown in the browser and on the desktop; off = hidden everywhere. No side to pick: the desktop shows the desktop pet, the browser shows the web pet.',
   'display.both': 'Shown',
@@ -108,8 +81,6 @@ export const en: Record<Key, string> = {
     'User config may override pets / animation pools / weights — refresh or restart to apply: refresh the page in the browser, or right-click a desktop pet → "Reload config" (rebuilds every desktop pet window). The default config is the complete reference.',
   defaultConfig: 'Default config (read-only, complete reference)',
   userConfig: 'User config (custom overrides)',
-  todosFile: 'Todo data (text, due time and done state; deleting it clears every todo)',
-  notesFile: 'Note data (title, body, category, pin/archive state and linked todo; deleting it clears every note)',
   animationDir: 'Animation assets dir (add/customize animations here)',
   logFile: 'Log file (for troubleshooting; safe to clear)',
   logFileNote:
@@ -147,59 +118,12 @@ export const en: Record<Key, string> = {
   clickSoundToggle: 'Click sound',
   clickSoundToggleHint:
     'Plays the built-in click sound (assets/sound/click-duck.wav, volume 0.5) when a pet is clicked; repeated clicks within 100ms play only once, so multiple pets never stack up. Turn it off for silence. Written to the user config together with Save.',
-  chatAnimationToggle: 'Chat actions',
-  chatAnimationToggleHint:
-    'When on, the chat request carries the list of playable animations (every action under animations.categories): if the model judges that the line really performs one, the pet acts it out on the spot; otherwise it replies in text only. Tokens: every message carries the whole list; off appends nothing. Global default for all pets (a pet pack can override it in its own config file).',
   confineToggle: 'Lock to the current screen',
   confineToggleHint:
     'Multi-monitor: when on, the pet stays inside the screen it is currently on — a thrown pet bounces only inside the screen it was released on (screen seams act as walls, so it never flies to the neighbouring monitor), and autonomous wandering only walks within the screen it is currently on (a step that would cross the seam is simply cancelled). Turn this off to let it cross screens as usual. Desktop only — the browser overlay always stays inside the viewport anyway.',
   trayToggle: 'System tray',
   trayToggleHint:
     'Shows a tray icon (notification area on Windows, menu bar on macOS) once desktop mode is running. It lists every pet in the config and toggles each one between desktop and web/none — including pets that are currently off the desktop and therefore have no window to right-click. With it off, bringing a pet back to the desktop requires opening the browser (the settings page, or right-clicking a web pet there). Windows already folds third-party icons into the "hidden icons" overflow. Desktop mode only.',
-  voiceTitle: 'Voice',
-  voiceHint:
-    'Four switches plus a voice: each kind of speech has its own switch and none of them depends on another. All off by default; written to the user config on "Save" (never written immediately).',
-  voiceEnabled: 'Speak manual whispers',
-  voiceEnabledHint:
-    'Speaks whispers triggered from the context menu or a slash command, plus chat replies. The speaker button in the chat panel speaks a single line whenever you press it. It only affects whether sound is produced — bubbles, chat memory and system notification pop-ups are untouched; a failed synthesis is logged and never interrupts the conversation.',
-  voiceWhisperEnabled: 'Speak whispers',
-  voiceWhisperEnabledHint:
-    'Speaks the periodically generated whisper. Off by default — whispers are background narration and should not make noise unasked.',
-  voiceTodoEnabled: 'Speak todo reminders',
-  voiceTodoEnabledHint:
-    'Speaks a todo reminder when it comes due (the bubble still appears; this only decides whether it is spoken). Off by default.',
-  voiceNotifyEnabled: 'Speak work status',
-  voiceNotifyEnabledHint:
-    'Speaks a configured work-status line when a task completes, fails, or waits for your confirmation. Like system notifications, it only speaks while you are away from this page (switched away, unfocused, minimized) — no interruption while you are looking at the screen. Only the configured line is spoken, never the task detail. Off by default.',
-  voiceNameLabel: 'Voice',
-  voiceNameHint:
-    'Which voice reads the text. Voices come from the synthesis implementation; more appear when another implementation is installed.',
-  memoryTitle: 'Long-term memory',
-  memoryHint:
-    'Which memory backend handles chats. The address and token below belong to PowerContext and are hidden for other backends.',
-  memoryProviderLabel: 'Long-term memory',
-  memoryProviderHint:
-    'Which memory implementation chats use. The built-in one carries only the recent window; more options appear once a third-party memory plugin is installed. The selected id goes into your config, and an unknown id falls back to the built-in one with a log entry.',
-  powercontextEndpointLabel: 'PowerContext endpoint',
-  powercontextEndpointHint: 'Root address of your local PowerContext server, e.g. http://127.0.0.1:8000.',
-  powercontextTokenLabel: 'Access token',
-  powercontextTokenHint:
-    'Leave empty when the server runs without authentication. The token only lives in your local config and never reaches the logs.',
-  optimizeQuery: 'Query optimization',
-  optimizeQueryHint:
-    'When on, a model rewrites your sentence into a search query and attaches the last two turns to resolve references. Off by default: references usually point at what was just said, and those turns are already in the chat history.',
-  balanceTitle: 'Balance',
-  balanceHint: 'Which provider checks your balance; follows the current chat provider by default.',
-  balanceProviderLabel: 'Balance provider',
-  balanceProviderHint:
-    'Which provider checks your balance. The default follows the current chat provider and reuses its saved key; picking a specific one uses the key stored for that provider. Options come from registered providers, so more appear only with third-party balance plugins.',
-  balanceProviderFollow: 'Follow the current chat provider',
-  speechProviderLabel: 'Speech recognition',
-  speechProviderHint:
-    'Which implementation transcribes a held recording. More than one option appears only when a matching voice-input plugin is installed; the choice is saved to your config and a missing provider fails explicitly instead of falling back.',
-  voiceVolumeLabel: 'Volume',
-  voiceVolumeHint:
-    'Playback volume as a 0–1 decimal: 1 is full volume (100%), 0 is muted. Changes loudness only and never re-synthesizes audio, so adjusting it costs nothing extra. All four kinds of speech share this one volume.',
   menuTitle: 'Right-click menu',
   menuHint:
      'Top level only: click to hide, click again to add back (appended last); drag the ⠿ handle to reorder. Action pools are unaffected.',
@@ -207,16 +131,7 @@ export const en: Record<Key, string> = {
   menuShown: 'Shown',
   menuHidden: 'Hidden',
   menuReset: 'Restore defaults',
-  menuDesktop: 'Desktop',
   menuGrip: 'Drag to reorder',
-  environmentTitle: 'Location',
-  environmentHint: 'Which city the weather is looked up for. Changes are written with "Save".',
-  environmentCityLabel: 'City',
-  environmentCityHint: 'Enter a city name — the short and the full official form both work.',
-  environmentCityPlaceholder: 'Empty = automatic',
-  environmentDetect: 'Detect',
-  environmentDetected: 'Filled in: {city}',
-  environmentDetectFailed: 'Detection failed — enter the city name manually',
   cardReset: 'Restore defaults',
   confirmReset:
     'Restore defaults? The fields on this card go back to the built-in defaults and are saved immediately; your changes on this card will be lost.',
@@ -270,12 +185,6 @@ export const en: Record<Key, string> = {
   fontSizeLabel: 'Font size (px)',
   fontSizeHint:
     'Bubble body text size; the tooltip and the smaller lines inside the bubble scale proportionally. Range 4–200.',
-  notePanelScaleLabel: 'Notes panel size',
-  notePanelScaleHint:
-    'Affects only the notes panel box: compact / standard / roomy change the panel size (more lines on screen); text size still follows the font size above. Bubbles and the todo panel are unaffected.',
-  'notePanelScale.compact': 'Compact',
-  'notePanelScale.standard': 'Standard',
-  'notePanelScale.loose': 'Roomy',
   fontFollowToggle: 'Scale font with pet size',
   fontFollowToggleHint:
     'On (default): the font grows with the pet — at 462 px width it is exactly the size above. Off: the size stays fixed regardless of pet size.',
@@ -288,30 +197,6 @@ export const en: Record<Key, string> = {
   'font.simsun': 'SimSun',
   'font.comic': 'Comic Sans MS',
   'font.system': 'System default',
-  modelTitle: 'Chat & models',
-  modelHint:
-    'Which model each of whisper and chat uses, and how much history every chat request carries. "Follow current conversation" uses the model your current conversation is on (default). Global default: applies to every pet, and a pet pack may override it in its own kind file. The options come from the same source as the DSH model picker, served live by the host.',
-  modelFollow: 'Follow current conversation',
-  modelSearch: 'Search models…',
-  modelEmpty: 'No matching models.',
-  modelNoModels: 'No models available.',
-  modelLoading: 'Refreshing model list…',
-  modelTriggerAria: 'Select model, current {model}',
-  modelUnknown: ' (current config, not in the list)',
-  modelNone: 'No models available for this provider',
-  whisperModelLabel: 'Whisper model',
-  chatModelLabel: 'Chat model',
-  modelFieldHint:
-    '"Follow current conversation" uses the conversation model; if a chosen model fails, the plugin falls back to the conversation model and retries once.',
-  invalidModel:
-    'Check the model settings: pick both a provider and a model, or leave both empty (follow the current conversation).',
-  modelCatalogFailed:
-    'Failed to load the model list (refresh the page to retry); your current values are kept as they are.',
-  chatMemory: 'Chat history rounds',
-  chatMemoryHint:
-    'How many recent rounds each chat request carries (1 round = 1 question + 1 answer; 0 = no history, every message starts fresh). The memory itself keeps everything — this only decides how much goes into the context: higher remembers more and costs more tokens. Global default, shared by every pet (a pet pack may override it in its own kind file).',
-  invalidChatMemory: 'Check the chat history rounds: it must be a number ≥ 0.',
-  invalidNotePanelScale: 'Notes panel size must be a positive number (0.8–1.5; out-of-range values are clamped).',
   notifyTest: 'Test notification',
   notifyTestOk: 'Test notification sent — check the bottom-right of your desktop.',
   notifyDenyUnsupported: 'System notifications are not supported in this environment (no Notification API).',

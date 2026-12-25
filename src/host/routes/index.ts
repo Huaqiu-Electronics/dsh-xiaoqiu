@@ -55,11 +55,9 @@ const HANDLERS: readonly RouteHandler[] = [
 function sleepGated(rest: string): boolean {
   return (
     rest === 'anim' ||
-    rest === 'balance' ||
     rest === 'broadcast' ||
     rest === 'bubble/clear' ||
-    rest === 'menu/click' ||
-    rest === 'voice'
+    rest === 'menu/click'
   );
 }
 

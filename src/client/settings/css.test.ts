@@ -98,7 +98,7 @@ describe('injectSettingsCss —— 设置页样式注入', () => {
       assert.equal(tag.tag, 'style');
       assert.equal(tag.dataset.plugin, 'dsh-pet');
       assert.equal(tag.dataset.pluginCss, 'dsh-pet/settings.css');
-      assert.ok(tag.textContent.includes('.dsh-pet-mp__trigger'), '模型选择器的样式必须在');
+      assert.ok(tag.textContent.includes('.dsh-pet-sel__trigger'), '通用单选下拉的样式必须在');
       assert.ok(tag.textContent.includes('.dsh-pet-cfg__inp'), '配置卡片表单的样式必须在');
     } finally {
       restore();

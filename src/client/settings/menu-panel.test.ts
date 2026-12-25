@@ -59,9 +59,9 @@ describe('MenuPanel —— 两段', () => {
   });
 
   test('隐藏过一项：它落在未显示段，且没有拖动柄', () => {
-    const { nodes } = render(['chat']);
+    const { nodes } = render(['display']);
     const hidden = byClass(nodes, 'is-hidden')[0] as Node;
-    assert.equal(hidden.props['data-menu-id'], MENU_ORDER.filter((id) => id !== 'chat')[0], '未显示段按目录顺序排');
+    assert.equal(hidden.props['data-menu-id'], MENU_ORDER.filter((id) => id !== 'display')[0], '未显示段按目录顺序排');
     assert.equal(byClass([hidden], 'menuGrip').length, 0, '未显示的项不该有拖动柄');
     assert.equal(hidden.props.onDragOver, undefined, '未显示的项不接受拖放');
   });
@@ -70,13 +70,13 @@ describe('MenuPanel —— 两段', () => {
 describe('MenuPanel —— 点选', () => {
   test('点已显示的项：隐藏它，回传的行里它变成未显示', () => {
     const { seen, nodes } = render([]);
-    (itemOf(nodes, 'chat').props.onClick as () => void)();
+    (itemOf(nodes, 'display').props.onClick as () => void)();
     const next = seen[0] as MenuSelectionRow[];
-    assert.ok(!idsOf(next).includes('chat'), '隐藏后不该还在已显示列表');
+    assert.ok(!idsOf(next).includes('display'), '隐藏后不该还在已显示列表');
   });
 
   test('点未显示的项：加回并排到最末', () => {
-    const { seen, nodes } = render(['chat']);
+    const { seen, nodes } = render(['display']);
     const hidden = byClass(nodes, 'is-hidden')[0] as Node;
     (hidden.props.onClick as () => void)();
     const next = seen[0] as MenuSelectionRow[];
@@ -84,7 +84,7 @@ describe('MenuPanel —— 点选', () => {
   });
 
   test('恢复默认：回传默认全显示的行（动画由 apply 负责，不直接调 onChange）', () => {
-    const { seen, nodes } = render(['chat']);
+    const { seen, nodes } = render(['display']);
     const reset = nodes.find((node) => node.tag === 'button' && node.props.children === 'menuReset') as Node;
     (reset.props.onClick as () => void)();
     const next = seen[0] as MenuSelectionRow[];

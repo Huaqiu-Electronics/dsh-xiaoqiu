@@ -2,7 +2,7 @@
  * 表单校验的契约测试。
  *
  * 三条契约：
- *   1. 规则与宿主一一对应：宠物宽高、物理区间、模型成对、对话额度非负、字体白名单——宿主会 400 的组合这里先拦；
+ *   1. 规则与宿主一一对应：宠物宽高、物理区间、字体白名单——宿主会 400 的组合这里先拦；
  *   2. 顺序即提示优先级：一次只报第一条，不把整张表单的问题堆给用户；
  *   3. 合法输入必须放行（尤其是 0 这类「看起来像空值」的合法边界）。
  */
@@ -27,10 +27,6 @@ const pet = (extra: Record<string, unknown> = {}): Pet =>
 const valid = (overrides: Partial<FormValues> = {}): FormValues => ({
   pets: [pet()],
   physics: { ...DEFAULT_PHYSICS },
-  whisperModel: { provider: '', model: '' },
-  chatModel: { provider: '', model: '' },
-  chatMemory: 5,
-  notePanelScale: 1,
   font: { ...DEFAULT_FONT },
   ...overrides,
 });
@@ -66,25 +62,6 @@ describe('validateForm —— 保存前校验', () => {
       null,
       '0 是合法边界（重力为零、完全弹性都没有下限限制误伤）',
     );
-  });
-
-  test('模型：只写一半非法，两边都空（跟随当前对话）合法', () => {
-    assert.equal(validateForm(valid({ whisperModel: { provider: 'openai', model: '' } })), 'invalidModel');
-    assert.equal(validateForm(valid({ chatModel: { provider: '', model: 'gpt-4o' } })), 'invalidModel');
-    assert.equal(validateForm(valid({ whisperModel: { provider: 'openai', model: 'gpt-4o' } })), null);
-  });
-
-  test('对话额度：负数非法，0 合法（0 = 不限制）', () => {
-    assert.equal(validateForm(valid({ chatMemory: -1 })), 'invalidChatMemory');
-    assert.equal(validateForm(valid({ chatMemory: 0 })), null);
-  });
-
-  test('笔记面板大小：必须是正数', () => {
-    assert.equal(validateForm(valid({ notePanelScale: 1.25 })), null);
-    // 0 与负数非法；越界但为正（例如 2）不在这里拒收——夹到 0.8~1.5 是消费者的责任。
-    assert.equal(validateForm(valid({ notePanelScale: 0 })), 'invalidNotePanelScale');
-    assert.equal(validateForm(valid({ notePanelScale: -1 })), 'invalidNotePanelScale');
-    assert.equal(validateForm(valid({ notePanelScale: 2 })), null);
   });
 
   test('字体：种类必须在白名单里，字号在闭区间内', () => {

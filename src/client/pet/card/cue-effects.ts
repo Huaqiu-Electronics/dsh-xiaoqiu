@@ -6,6 +6,7 @@
  * @module dsh-pet/src/client/pet/card/cue-effects
  */
 import { pickSlot, poolIncludes } from '../../../shared/pickers.ts';
+import { derivePetState } from '../../../shared/pet-state.ts';
 import { WORK_STATUS_INDEX } from '../../../shared/work-status.ts';
 import type { CardHub } from './hub.ts';
 import type { PetCardProps } from './props.ts';
@@ -80,7 +81,9 @@ export function createCueEffects(rt: CueEffectsRuntime) {
         return;
       }
       const name = pickSlot(slot, card.animRef.current); // 档内随机抽 1，并避开当前正播动画。
-      log('pet=' + cfg.id + ' ' + (prevWorkStateRef.current ?? 'null') + '->' + workStatus.state + '    ' + name);
+      // 顶层四态（正常/提问/工作；闲置在睡眠门禁处已提前返回），与桌面 Helper 共用同一份派生规则。
+      const petState = derivePetState({ sleeping: false, workState: workStatus.state });
+      log('pet=' + cfg.id + ' ' + (prevWorkStateRef.current ?? 'null') + '->' + workStatus.state + ' [' + petState + ']    ' + name);
       const stateChanged = prevWorkStateRef.current !== workStatus.state;
       prevWorkStateRef.current = workStatus.state;
       hub.stopMotion();

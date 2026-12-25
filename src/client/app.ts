@@ -15,7 +15,6 @@ import { initNotify } from './notify.ts';
 import { initVisibilityReport } from './visibility-report.ts';
 import { installCommandFaces, type CommandFace, type CommandUiLike } from './command-faces.ts';
 import { installSectionNavIcon } from './nav-icon.ts';
-import { registerPetCardShortcuts } from './pet/card/shortcut.ts';
 import { setWorkbenchOpener, setWorkbenchOpenChecker } from './workbench-opener.ts';
 import { fromSessionFileAddress, toSessionFileAddress } from '../shared/file-address.ts';
 import { ROUTE_PATH } from '../shared/constants.ts';
@@ -177,21 +176,13 @@ export function makeFactory(): (require: (mod: string) => any) => any {
 
       // 设置页「桌宠配置」：大小、位置、模型，保存即时生效。
       // useRef 供「AI 模型」下拉的浮层定位与外部点击判定使用。
-      const PetConfigSection = makePetConfigSection({ h, useState, useEffect, useRef, useCallback, t }, ctx);
+      const PetConfigSection = makePetConfigSection({ h, useState, useEffect, useRef, useCallback, t });
       ctx.slots.inject('settings.section', function* () {
         yield ctx.slots.register(
           { name: 'settings.section', id: 'pet-config', order: 30, label: () => t('nav'), inject: () => ({ t }) },
           PetConfigSection,
         );
       });
-
-      // 快捷键独立注册：
-      ctx.effect(() => {
-        const card = registerPetCardShortcuts(ctx, (key) => t(key));
-        return () => {
-          card.dispose();
-        };
-      }, 'dsh-pet: shortcuts');
 
       // 工作台打开资源（文件监控确认后开 tab 渲染 AD）：可选能力，惰性探测不阻断加载。
       // sidebarRight 是 DSH 右侧栏服务，openResource 操作当前 on-screen session。

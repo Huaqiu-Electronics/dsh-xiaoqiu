@@ -24,7 +24,6 @@ const baseConfig = (display: string, trayEnabled = true) => ({
     moves: { default: {}, actions: [] },
   },
   animationWeights: { idle: 100, turn: 0, move: 0 },
-  eventsRefreshSec: {},
   pets: [{ id: 'main', size: 200, display, position: { corner: 'bottom-right', marginX: 24, marginY: 0 } }],
   trayEnabled,
 });

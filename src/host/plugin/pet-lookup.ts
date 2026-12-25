@@ -135,8 +135,7 @@ export function createPetLookup(deps: PetLookupInput) {
       if (!p.ok) return { ok: false, res: p.res };
       want = p.want;
     }
-    // 一次查找同时给出「存在性」与「所属条目」（entry 即素材根，/chat 读记忆分桶要用）+ 条目配置
-    // （/chat 取 chatMemoryRounds 要用）——调用方拿到的就是校验时那份快照里的值，不必再查一次。
+    // 一次查找同时给出「存在性」与「所属条目」（entry 即素材根）——调用方拿到的就是校验时那份快照里的值，不必再查一次。
     const found = findPetInstance(cfg(), petId);
     if (!found) return fail('unknown-pet', '没有这只桌宠：' + petId);
     if (want !== null) {

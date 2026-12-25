@@ -8,12 +8,6 @@
 import { FONT_SIZE_MAX, FONT_SIZE_MIN } from '../../shared/fonts.ts';
 import { FONT_FAMILY_SET } from './constants.ts';
 
-/** 天气城市覆盖的最大长度：再长不可能是个地名。 */
-const ENVIRONMENT_CITY_MAX_LENGTH = 32;
-
-/** 服务商 id 的最大长度：注册要求小写 kebab-case，再长不可能是一个 id。 */
-const PROVIDER_ID_MAX_LENGTH = 64;
-
 /** 唤起协议名：只认 `scheme` 本身，不接受整条 URL——这个配置项不能变成「打开任意 URL」的开关。 */
 const REVEAL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]{0,31}$/;
 
@@ -74,8 +68,6 @@ function animationsValid(a: unknown): boolean {
       }
     }
   }
-  const balance = evEntries.balance;
-  if (!Array.isArray(balance) || balance.length === 0) return false;
   // impacts 可选：撞击动画池，不写或空数组 = 没有撞击动画。写了就必须是动画名数组。
   if (anims.impacts !== undefined && !animNamePoolValid(anims.impacts)) return false;
   // sleep 可选：pet pack 不写也合法（不同角色的睡觉素材不一样，不能强求）。
@@ -158,30 +150,6 @@ export function fontValid(value: unknown): boolean {
   return typeof f.followPet === 'boolean';
 }
 
-/** 长期记忆段校验：provider 非空、powercontext 三项齐全且合法。
- *  与 font 同口径：整段校验——provider 缺失或任一子键非法即整段非法（告警 + 取默认），不逐子键补默认。
- *  provider 只判形态（存在性由运行时解析时判），endpoint 只判协议前缀（能不能连上是运行时的事）。 */
-export function memoryValid(value: unknown): boolean {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const memory = value as Record<string, unknown>;
-  if (typeof memory.provider !== 'string' || memory.provider.trim() === '') return false;
-  const conf = memory.powercontext;
-  if (!conf || typeof conf !== 'object' || Array.isArray(conf)) return false;
-  const pc = conf as Record<string, unknown>;
-  if (typeof pc.endpoint !== 'string' || !/^https?:\/\/\S+$/i.test(pc.endpoint.trim())) return false;
-  return typeof pc.token === 'string' && typeof pc.optimizeQuery === 'boolean';
-}
-
-/** whisperModel / chatModel 段校验：{ provider, model } 两个字符串，
- *  要么都留空（= 跟随当前对话的模型）要么都非空——只填一半会拼出「用 A 家的模型名去问 B 家」
- *  这种必然失败的组合，按非法处理（告警 + 取默认）。 */
-export function modelSelectionValid(value: unknown): boolean {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const m = value as Record<string, unknown>;
-  if (typeof m.provider !== 'string' || typeof m.model !== 'string') return false;
-  return (m.provider.trim() === '') === (m.model.trim() === '');
-}
-
 /** sprite 段校验：图集文件名非空、行列与单帧尺寸为正、帧率为正的有限数字、
  *  语义槽位与精确映射（写了的话）都是非负整数。与 font / physics 同口径：整段校验，
  *  任一子键非法即整段非法（告警 + 该条目回落视频动画链，不会渲染成「空舞台」）。 */
@@ -238,19 +206,6 @@ function workStatusTextsValid(value: unknown): boolean {
 /** 顶层标量字段的合法性（非法与缺失同处理：取默认值 + 告警） */
 export function topFieldValid(key: string, value: unknown): boolean {
   switch (key) {
-    case 'whisperPrompt':
-      return typeof value === 'string' && value.length > 0;
-    case 'chatMemoryRounds': {
-      const n = Number(value);
-      return Number.isFinite(n) && n >= 0;
-    }
-    case 'notePanelScale': {
-      // 笔记面板缩放倍率：只接受有限正数。不在这里夹到 0.8~1.5——那是消费者的事
-      // （shared/note/styles 的 clampNotePanelScale），这里拒收会让「手写了 2 倍」变成保存失败，
-      // 而夹回来的行为对用户更友好。
-      const n = Number(value);
-      return Number.isFinite(n) && n > 0;
-    }
     case 'notificationsEnabled':
       return typeof value === 'boolean';
     case 'notifyWhenFocused':
@@ -265,45 +220,12 @@ export function topFieldValid(key: string, value: unknown): boolean {
     case 'automationSilent':
       // 自动化任务静默开关（全局布尔）：只作用于定时任务投递开启的轮次
       return typeof value === 'boolean';
-    case 'voiceEnabled':
-      // 语音播报开关（全局布尔）：只决定念不念，不影响气泡与记忆
-      return typeof value === 'boolean';
-    case 'voiceName':
-      return typeof value === 'string';
-    case 'voiceVolume':
-      // 播放音量系数：0–1 的有限数，与 Audio.volume 同量纲；越界即非法（不夹取，读取侧回落默认）
-      return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
-    case 'voiceWhisperEnabled':
-      // 周期碎碎念的语音开关（全局布尔）：只决定念不念，不影响气泡与记忆
-      return typeof value === 'boolean';
-    case 'voiceTodoEnabled':
-      // 待办提醒的语音开关（全局布尔）：同上
-      return typeof value === 'boolean';
-    case 'voiceNotifyEnabled':
-      // 工作状态播报开关（全局布尔）：只决定完成 / 出错 / 等确认三档念不念，不影响系统通知弹窗
-      return typeof value === 'boolean';
-    case 'speechProvider':
-      // 识别实现 id；只验形态，存在性由 hear 解析时判——配置校验拿不到运行时注册表
-      return typeof value === 'string' && value.trim().length > 0;
-    case 'balanceProvider':
-      // 余额服务商 id；空串合法（= 跟随当前对话用的服务商），所以不判非空。
-      // 只验形态与长度，存在性由余额查询解析时判——配置校验拿不到运行时注册表
-      return typeof value === 'string' && value.trim() === value && value.length <= PROVIDER_ID_MAX_LENGTH;
-    case 'memory':
-      // 长期记忆段：整段校验，形状不对就整段回默认（不逐子键补）
-      return memoryValid(value);
-    case 'environmentCity':
-      // 天气城市覆盖：空串合法（= 跟随 IP 自动定位），所以不判非空；
-      // 只限长度——再长不可能是个地名，而地名能不能查到是上游的事，不该在这里预判
-      return typeof value === 'string' && value.trim().length <= ENVIRONMENT_CITY_MAX_LENGTH;
     case 'revealScheme':
       // 唤起协议名（全局，只读 main）：写协议名，不写 `dsh://open` 整条 URL
       return typeof value === 'string' && REVEAL_SCHEME_PATTERN.test(value);
     case 'fileMonitor':
       // 文件监控：整段替换，缺子键由消费者兜底；这里只拒收形状不对的写法
       return fileMonitorValid(value);
-    case 'chatAnimationEnabled':
-      return typeof value === 'boolean';
     case 'confineToScreen':
       return typeof value === 'boolean';
     case 'trayEnabled':
@@ -318,15 +240,10 @@ export function topFieldValid(key: string, value: unknown): boolean {
       return menuValid(value);
     case 'animationWeights':
       return weightsValid(value);
-    case 'eventsRefreshSec':
-      return eventsRefreshSecValid(value);
     case 'physics':
       return physicsValid(value);
     case 'font':
       return fontValid(value);
-    case 'whisperModel':
-    case 'chatModel':
-      return modelSelectionValid(value);
     case 'workStatusTexts':
       return workStatusTextsValid(value);
     case 'sleepRefuseTexts':
@@ -350,17 +267,4 @@ export function topFieldValid(key: string, value: unknown): boolean {
 function menuValid(value: unknown): boolean {
   if (!Array.isArray(value)) return false;
   return value.every((item) => typeof item === 'string' && item.trim() !== '');
-}
-
-/**
- * eventsRefreshSec 段校验：事件名 → 间隔秒（正的有限数字）。
- * 这是整段替换字段：缺的键由消费端各自兜底（1800 / 300），多写的键原样保留；空对象合法。
- */
-function eventsRefreshSecValid(value: unknown): boolean {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  for (const v of Object.values(value as Record<string, unknown>)) {
-    const n = Number(v);
-    if (!Number.isFinite(n) || n <= 0) return false;
-  }
-  return true;
 }

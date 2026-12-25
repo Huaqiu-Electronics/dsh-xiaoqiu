@@ -75,7 +75,7 @@ Object.assign(PetSprite.prototype, {
         old.onended = null;
         old.pause();
         // 被换下去的那一段若属第三方点播且没播完 → 如实回 cancelled（被新点播顶掉由宿主受理时标记，
-        // 这里补的是点击/拖拽/碎碎念/余额/工作状态/空闲回收这类非点播打断）。
+        // 这里补的是点击/拖拽/碎碎念/工作状态/空闲回收这类非点播打断）。
         if (this.playback && this.playback !== playbackId) {
           this.reportPlayback(this.playback, 'cancelled', 'superseded');
         }
@@ -132,9 +132,8 @@ Object.assign(PetSprite.prototype, {
   /**
    * 占用锁：冻结 / 解冻（与浏览器同一套语义）。
    *
-   * 冻结期间只挡四件事，且都在渲染端：随机链、当前自播动画（暂停定帧）、自动来源的余额与
-   * 工作状态表现（见 events.js 的 onBalanceTick / onWorkTick / showBalanceNotice）、屏上的任务
-   * 状态气泡（锁生效就收掉，解冻不补亮）。
+   * 冻结期间只挡四件事，且都在渲染端：随机链、当前自播动画（暂停定帧）、自动来源的
+   * 工作状态表现（见 events.js 的 onWorkTick）、屏上的任务状态气泡（锁生效就收掉，解冻不补亮）。
    * 显式指令（say / anim / position / throw）一概不挡——那正是占用要保护的东西。
    */
   applyFreeze(next) {
@@ -213,6 +212,7 @@ Object.assign(PetSprite.prototype, {
         this.sleeping = false;
         this.sleepSet = null;
         this.sleepPhase = null;
+        this.petState = S.derivePetState({ sleeping: false, workState: this.workState });
         console.log(stamp + ' 入睡被打断：不播起来');
         return;
       }
@@ -225,6 +225,7 @@ Object.assign(PetSprite.prototype, {
     // 已在睡（含正在播「起来」的过渡段）：重复叶子不重放，保持原套
     if (this.sleeping) return;
     this.sleeping = true;
+    this.petState = 'idle';
     this.sleepSet = { start: state.start, loop: state.loop, end: state.end };
     this.sleepPhase = 'start';
     this.stopMove();
@@ -312,6 +313,7 @@ Object.assign(PetSprite.prototype, {
         this.sleeping = false;
         this.sleepSet = null;
         this.sleepPhase = null;
+        this.petState = 'normal'; // 醒来先归正常；有活动工作时下一次档位变化再切回工作/提问
         this.playIdle();
         return;
       }
@@ -349,7 +351,7 @@ Object.assign(PetSprite.prototype, {
         this.playOnce(nextWork); // 继续播一遍（once=true）→ ended 再轮换
         return;
       }
-      // 非 workStatus 事件动画（余额/碎碎念）播完：workStatus 仍非终态 → 立即恢复档位循环动画，
+      // 非 workStatus 事件动画（碎碎念）播完：workStatus 仍非终态 → 立即恢复档位循环动画，
       // 不进随机链（长事件期间状态不变，随机链会一直播到状态切换才被拉回）
       if (this.resumeWorkStatusAnim()) return;
       if (animations.idle.length) this.playOnce(S.pick(animations.idle, this.anim));

@@ -16,7 +16,7 @@ export const pt: Record<Key, string> = {
   avatarUploading: 'Enviando…',
   avatarUploaded: 'Avatar atualizado',
   petCardHint:
-    'Ajustes por pet: nome / tamanho / exibição / posição / deslocamentos / os quatro interruptores. Clique em "Salvar" no fim para aplicar na hora.',
+    'Ajustes por pet: nome / tamanho / exibição / posição / deslocamentos / os dois interruptores. Clique em "Salvar" no fim para aplicar na hora.',
   globalTitle: 'Interruptores globais',
   globalHint:
     'Compartilhados por todos os pets (um pet pack pode sobrescrevê-los no arquivo do próprio tipo). Estes interruptores só mudam o estado local e são gravados na configuração do usuário ao "Salvar" (nunca na hora); as notificações do sistema são relidas logo após salvar, sem recarregar a página.',
@@ -24,30 +24,13 @@ export const pt: Record<Key, string> = {
   marginXHint: 'Distância horizontal até o canto escolhido (px); qualquer número.',
   marginYHint: 'Distância vertical até o canto escolhido (px); qualquer número.',
   // 「/」命令菜单的行标题（图标由 app.ts 经 command-faces.ts 补上）。
-  'cmd.chat': 'Conversa',
   'cmd.pet': 'Pet',
-  'cmd.balance': 'Saldo',
-  'shortcut.open': 'Abrir o chat do pet',
-  'shortcut.chat': 'Abrir a janela de chat',
-  'shortcut.hear': 'Entrada de voz',
-  'shortcut.capture': 'Captura de tela para o chat',
   shortcutCardTitle: 'Atalhos',
   shortcutCardHint: 'Ao expandir há dois grupos: atalhos do pet e atalhos globais.',
-  shortcutRowChat: 'Abrir chat',
-  shortcutRowHold: 'Segurar para falar',
-  shortcutRowHear: 'Entrada de voz',
-  shortcutRowCapture: 'Captura de tela',
-  shortcutRowPaste: 'Colar imagem',
-  shortcutRowTodo: 'Tarefas',
-  shortcutRowNote: 'Notas',
   shortcutRowSleep: 'Dormir / acordar',
-  shortcutRowSidebar: 'Abrir chat lateral',
   shortcutGroupPet: 'Atalhos do pet',
   shortcutGroupPetHint:
     'Na web basta passar o ponteiro sobre o pet. Na janela do desktop, clique no pet primeiro para ele receber o foco do teclado.',
-  shortcutGroupGlobal: 'Atalhos globais',
-  shortcutGroupGlobalHint:
-    'São distribuídos pelo DSH na web e na janela do desktop; mudam em Configurações → Geral → Atalhos.',
   petsLabel: 'Pets',
   add: 'Adicionar pet',
   remove: 'Remover',
@@ -65,22 +48,12 @@ export const pt: Record<Key, string> = {
   nameLabel: 'Nome',
   nameHint:
     'Nome exibido ao passar o mouse e incluído na persona da IA ("seu nome é X"). Pode repetir; vazio usa o id do pet.',
-  personaLabel: 'Persona (opcional)',
-  personaHint:
-    'Vale só para este pet. Vazio = segue a persona da entrada — o texto cinza na caixa é exatamente isso. O system enviado ao modelo = este texto + uma linha "seu nome é <nome>" anexada automaticamente + o contexto de hora atual, então não repita o nome nem a data aqui.',
-  personaCount: '{n} caracteres',
-  balanceEnabled: 'Saldo',
-  balanceEnabledHint:
-    'Quando ativado, este pet toca a animação de saldo e mostra o balão; o saldo é atualizado em segundo plano por temporizador (30 min por padrão). Desligado = sem atualização automática; o clique direito continua funcionando.',
-  whisperEnabled: 'Sussurro',
-  whisperEnabledHint:
-    'Quando ativado, este pet gera uma frase com IA periodicamente e toca a animação de sussurro (persona = o campo abaixo; 5 min por padrão); desligado também para o falar dormindo.',
   workStatusEnabled: 'Status de trabalho',
   workStatusEnabledHint:
     'Quando ativado, este pet segue o estado de trabalho do DSH: pensando / trabalhando / aguardando confirmação / concluído / erro trocam a animação e mostram balões (o pool fica na configuração de topo; apenas escuta, sem chamar o modelo).',
   fixedEnabled: 'Fixar no lugar',
   fixedEnabledHint:
-    'Quando ativado, a cadeia aleatória não gira nem afasta mais este pet — só tocam as ações de espera no lugar. Escolhas pelo menu de contexto, gatilhos da API e animações de saldo / sussurro / status de trabalho não são afetadas.',
+    'Quando ativado, a cadeia aleatória não gira nem afasta mais este pet — só tocam as ações de espera no lugar. Escolhas pelo menu de contexto, gatilhos da API e animações de status de trabalho não são afetadas.',
   displayLabel: 'Mostrar mascote',
   displayHint: 'Ativado = visível no navegador e na área de trabalho; desativado = oculto em todos os lugares. Não é preciso escolher lado: a área de trabalho mostra a mascote de desktop e o navegador a da web.',
   'display.both': 'Visível',
@@ -108,9 +81,6 @@ export const pt: Record<Key, string> = {
     'A configuração do usuário pode sobrescrever a lista de pets / pools de animação / pesos — recarregue ou reinicie para aplicar: no navegador atualize a página, no desktop clique com o botão direito no pet → "Recarregar configuração" (recria todas as janelas de pet do desktop); a configuração padrão é a referência completa.',
   defaultConfig: 'Configuração padrão (somente leitura, referência completa)',
   userConfig: 'Configuração do usuário (sobrescritas personalizadas)',
-  todosFile: 'Dados de tarefas (texto, prazo e estado de conclusão; apagar equivale a limpar tudo)',
-  notesFile:
-    'Dados de notas (título, texto, categoria, estado de fixado/arquivado e tarefa vinculada; apagar equivale a limpar tudo)',
   animationDir: 'Pasta de animações (adicione ou personalize animações aqui)',
   logFile: 'Arquivo de log (para diagnóstico; pode ser limpo)',
   logFileNote:
@@ -149,58 +119,12 @@ export const pt: Record<Key, string> = {
   clickSoundToggle: 'Som de clique',
   clickSoundToggleHint:
     'Toca o som de clique embutido (assets/sound/click-duck.wav, volume 0.5) quando o pet é clicado; cliques repetidos em até 100ms tocam uma vez só, então vários pets não empilham som. Desligue para silêncio total. Gravado na configuração do usuário junto com o "Salvar".',
-  chatAnimationToggle: 'Ações na conversa',
-  chatAnimationToggleHint:
-    'Quando ligado, o pedido de conversa leva a lista de animações que podem ser encenadas (todas as ações de animations.categories): se o modelo considerar que a frase realmente encena uma delas, o pet a executa na hora; caso contrário responde só com texto. Tokens: cada mensagem leva a lista inteira; desligado não acrescenta nada. Valor padrão global para todos os pets (um pet pack pode substituí-lo no próprio arquivo de configuração).',
   confineToggle: 'Fixar na tela atual',
   confineToggleHint:
     'Vários monitores: quando ligado, o pet fica dentro da tela em que está — um pet arremessado quica só na tela onde foi solto (as emendas entre telas viram paredes, ele não voa para a tela vizinha), e o passeio autônomo só anda dentro da tela atual (o passo que cruzaria a emenda é cancelado). Desligado, ele cruza telas normalmente. Só afeta o modo desktop — o overlay do navegador já fica dentro da viewport.',
   trayToggle: 'Bandeja do sistema',
   trayToggleHint:
     'Mostra um ícone na área de notificação (barra de menus no macOS) quando o modo desktop inicia. Ele lista todos os pets da configuração e alterna a exibição de cada um — inclusive os que estão fora do desktop agora e não têm janela para clicar com o botão direito. Sem ele, para trazer um pet de volta ao desktop é preciso abrir o navegador (a página de configuração, ou clicar com o botão direito no pet na web). O Windows já esconde ícones de terceiros na gaveta "ícones ocultos". Só afeta o modo desktop.',
-  voiceTitle: 'Voz',
-  voiceHint:
-    'Quatro interruptores e uma voz: cada tipo de fala tem o próprio interruptor e nenhum depende de outro. Tudo desligado por padrão; gravado na configuração do usuário ao "Salvar" (nunca na hora).',
-  voiceEnabled: 'Falar sussurros manuais',
-  voiceEnabledHint:
-    'Fala os sussurros disparados pelo menu de contexto ou por um comando de barra, e também as respostas da conversa. O botão de alto-falante do painel de conversa fala uma única frase assim que você o aperta. Só decide se sai som: balões, memória da conversa e pop-ups de notificação do sistema não mudam; falha na síntese só gera log e nunca interrompe a conversa.',
-  voiceWhisperEnabled: 'Falar sussurros',
-  voiceWhisperEnabledHint:
-    'Fala o sussurro gerado periodicamente. Desligado por padrão — sussurros são narração de fundo e não devem fazer barulho sem pedir.',
-  voiceTodoEnabled: 'Falar lembretes de tarefas',
-  voiceTodoEnabledHint:
-    'Fala o lembrete quando uma tarefa vence (o balão continua aparecendo; isto só decide se fala). Desligado por padrão.',
-  voiceNotifyEnabled: 'Falar estado de trabalho',
-  voiceNotifyEnabledHint:
-    'Fala uma frase configurada de estado de trabalho quando uma tarefa termina, falha ou aguarda sua confirmação. Como as notificações do sistema, só fala enquanto você não está nesta página (outro aplicativo, sem foco, minimizado) — sem interromper enquanto você olha para a tela. Só a frase configurada é falada, nunca o detalhe da tarefa. Desligado por padrão.',
-  voiceNameLabel: 'Voz',
-  voiceNameHint: 'Qual voz lê o texto. As vozes vêm da implementação de síntese; mais aparecem ao instalar outra.',
-  memoryTitle: 'Memória de longo prazo',
-  memoryHint:
-    'Qual implementação de memória atende o chat. O endereço e o token abaixo pertencem ao PowerContext e ficam ocultos nas outras.',
-  memoryProviderLabel: 'Memória de longo prazo',
-  memoryProviderHint:
-    'Qual implementação de memória as conversas usam. A integrada carrega apenas a janela recente; mais opções aparecem quando um plugin de memória de terceiros é instalado. O id escolhido vai para a configuração e, se não existir, volta para a integrada com um registro no log.',
-  powercontextEndpointLabel: 'Endereço do PowerContext',
-  powercontextEndpointHint: 'Endereço raiz do seu servidor PowerContext local, por exemplo http://127.0.0.1:8000.',
-  powercontextTokenLabel: 'Token de acesso',
-  powercontextTokenHint:
-    'Deixe vazio quando o servidor roda sem autenticação. O token fica só na configuração local e nunca vai para os logs.',
-  optimizeQuery: 'Otimização de consulta',
-  optimizeQueryHint:
-    'Ativado, um modelo reescreve sua frase como consulta de busca e anexa os dois últimos turnos para resolver referências. Desativado por padrão: referências costumam apontar para o que acabou de ser dito, e esses turnos já estão no histórico.',
-  balanceTitle: 'Saldo',
-  balanceHint: 'Qual provedor consulta o saldo; por padrão segue o provedor de conversa atual.',
-  balanceProviderLabel: 'Provedor do saldo',
-  balanceProviderHint:
-    'Qual provedor consulta o saldo. Por padrão segue o provedor de conversa e reutiliza a chave salva dele; ao escolher um específico, usa a chave salva desse provedor. As opções vêm dos provedores registrados, então só aparecem mais com plugins de saldo de terceiros.',
-  balanceProviderFollow: 'Seguir o provedor de conversa',
-  speechProviderLabel: 'Reconhecimento de voz',
-  speechProviderHint:
-    'Qual implementação transcreve a gravação. Mais de uma opção aparece apenas com o plugin de entrada de voz instalado; a escolha é salva e um provedor ausente falha em vez de trocar sozinho.',
-  voiceVolumeLabel: 'Volume',
-  voiceVolumeHint:
-    'Volume de reprodução em decimal 0–1: 1 é o volume máximo (100%) e 0 silencia. Altera apenas a intensidade e não sintetiza o áudio de novo, então ajustá-lo não custa nada extra. Os quatro tipos de fala compartilham este mesmo volume.',
   menuTitle: 'Menu de contexto',
   menuHint:
      'Apenas o primeiro nível: um clique oculta e outro adiciona de volta no fim; arraste a alça ⠿ para ordenar. Pools de ações não mudam.',
@@ -208,16 +132,7 @@ export const pt: Record<Key, string> = {
   menuShown: 'Mostrados',
   menuHidden: 'Ocultos',
   menuReset: 'Restaurar',
-  menuDesktop: 'Desktop',
   menuGrip: 'Arrastar para ordenar',
-  environmentTitle: 'Ambiente e localização',
-  environmentHint: 'Qual cidade é usada para a previsão do tempo. As alterações são gravadas com «Salvar».',
-  environmentCityLabel: 'Cidade',
-  environmentCityHint: 'Informe um nome de cidade — forma curta ou oficial completa.',
-  environmentCityPlaceholder: 'Vazio = automático',
-  environmentDetect: 'Detectar',
-  environmentDetected: 'Preenchido: {city}',
-  environmentDetectFailed: 'Falha na detecção — informe a cidade manualmente',
   cardReset: 'Restaurar padrões',
   confirmReset:
     'Restaurar padrões? Os campos deste cartão voltarão aos padrões incluídos e serão salvos imediatamente; suas alterações neste cartão serão perdidas.',
@@ -272,12 +187,6 @@ export const pt: Record<Key, string> = {
   fontSizeLabel: 'Tamanho da fonte (px)',
   fontSizeHint:
     'Tamanho do texto do balão; a dica e as linhas menores dentro do balão escalam na proporção. Faixa 4–200.',
-  notePanelScaleLabel: 'Tamanho do painel de notas',
-  notePanelScaleHint:
-    'Afeta apenas o tamanho do painel de notas: compacto / padrão / amplo mudam o tamanho do painel (mais linhas visíveis); o tamanho do texto continua seguindo a fonte acima. Balões e a lista de tarefas não mudam.',
-  'notePanelScale.compact': 'Compacto',
-  'notePanelScale.standard': 'Padrão',
-  'notePanelScale.loose': 'Amplo',
   fontFollowToggle: 'Escalar a fonte com o tamanho do pet',
   fontFollowToggleHint:
     'Ligado (padrão): a fonte cresce com o pet — com 462 px de largura fica exatamente no tamanho definido acima. Desligado: o tamanho fica fixo, independente do pet.',
@@ -290,31 +199,6 @@ export const pt: Record<Key, string> = {
   'font.simsun': 'SimSun',
   'font.comic': 'Comic Sans MS',
   'font.system': 'Padrão do sistema',
-  modelTitle: 'Conversa e modelos',
-  modelHint:
-    'Qual modelo o sussurro e a conversa usam, e quanta história cada pedido de conversa carrega. "Seguir a conversa atual" usa o modelo da conversa em que você está (padrão). Padrão global: vale para todos os pets, e um pet pack pode sobrescrever no arquivo do próprio tipo. As opções vêm da mesma fonte do seletor de modelos do DSH, servidas pelo host em tempo real.',
-  modelFollow: 'Seguir a conversa atual',
-  modelSearch: 'Buscar modelos…',
-  modelEmpty: 'Nenhum modelo corresponde.',
-  modelNoModels: 'Nenhum modelo disponível.',
-  modelLoading: 'Atualizando a lista de modelos…',
-  modelTriggerAria: 'Escolher modelo, atual {model}',
-  modelUnknown: ' (configuração atual, fora da lista)',
-  modelNone: 'Este provedor não tem modelos disponíveis',
-  whisperModelLabel: 'Modelo do sussurro',
-  chatModelLabel: 'Modelo da conversa',
-  modelFieldHint:
-    '"Seguir a conversa atual" usa o modelo da conversa; se um modelo escolhido falhar, o plugin volta ao modelo da conversa e tenta mais uma vez.',
-  invalidModel:
-    'Revise as configurações de modelo: escolha provedor e modelo, ou deixe os dois vazios (seguir a conversa atual).',
-  modelCatalogFailed:
-    'Falha ao carregar a lista de modelos (atualize a página para tentar de novo); os valores atuais são mantidos como estão.',
-  chatMemory: 'Rodadas de histórico',
-  chatMemoryHint:
-    'Quantas rodadas recentes cada pedido de conversa carrega (1 rodada = 1 pergunta + 1 resposta; 0 = sem histórico, cada mensagem começa do zero). A memória em si guarda tudo — isto só decide quanto entra no contexto: mais memória, mais tokens. Padrão global, compartilhado por todos os pets (um pet pack pode sobrescrever no arquivo do próprio tipo).',
-  invalidChatMemory: 'Revise as rodadas de histórico: precisa ser um número ≥ 0.',
-  invalidNotePanelScale:
-    'O tamanho do painel de notas precisa ser um número positivo (0,8–1,5; valores fora do intervalo são limitados).',
   notifyTest: 'Testar notificação',
   notifyTestOk: 'Notificação de teste enviada — veja o canto inferior direito do desktop.',
   notifyDenyUnsupported: 'Este ambiente não suporta notificações do sistema (sem API Notification no navegador).',

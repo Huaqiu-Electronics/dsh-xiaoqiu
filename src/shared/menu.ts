@@ -7,10 +7,9 @@
  */
 export type { ContextMenuMount, MenuBranch, MenuBranchId, MenuLeaf, MenuMoreItem, MenuNode } from './menu/types.ts';
 export { applyMenuConfig, menuKeyOf } from './menu/filter.ts';
-export { MENU_DESKTOP_ONLY, MENU_LABELS, MENU_ORDER, type MenuItemId } from './menu/catalog.ts';
+export { MENU_LABELS, MENU_ORDER, type MenuItemId } from './menu/catalog.ts';
 export {
   MORE_MENU_LABEL,
-  balanceProvidersBranch,
   buildMenuTree,
   buildMoreBranch,
   isNoMirrorAnimation,

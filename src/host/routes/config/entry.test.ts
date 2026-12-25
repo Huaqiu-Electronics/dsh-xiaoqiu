@@ -3,7 +3,7 @@
  *
  * 四条契约：
  *   1. 只写该种类自己的文件，`main-config.jsonc` 一个字节都不动；
- *   2. 条目级字段（人设、动画池、自定义键）原样保留，不被白名单重建抹掉；
+ *   2. 条目级字段（台词、动画池、自定义键）原样保留，不被白名单重建抹掉；
  *   3. 业务失败一律 200 + 失败实体，且 reason 能区分「参数写错」与「种类没装」；
  *   4. 与其它种类重名的实例 id 在写盘前就被拦住——否则读取时会被静默跳过。
  *
@@ -28,8 +28,6 @@ const pet = (id: string) => ({
   id,
   name: id,
   size: 300,
-  balanceEnabled: false,
-  whisperEnabled: false,
   workStatusEnabled: false,
   fixedEnabled: false,
   display: 'both',
@@ -100,7 +98,7 @@ function writePack(file: string): void {
   writeFileSync(
     file,
     JSON.stringify({
-      whisperPrompt: 'GLM 的人设',
+      sleepStartTexts: ['GLM 的台词'],
       note: '手写的自定义键',
       pets: [pet('glm1')],
     }),
@@ -122,7 +120,7 @@ after(() => {
 });
 
 describe('savePetLayer —— 整条目写回', () => {
-  test('写回成功：只改该种类文件，人设与自定义键保留，main 不动', async () => {
+  test('写回成功：只改该种类文件，条目级字段与自定义键保留，main 不动', async () => {
     const h = makeHarness();
     writeFileSync(h.userFile, JSON.stringify({ pets: [pet('main1')] }), 'utf8');
     writePack(h.packFile);
@@ -132,7 +130,7 @@ describe('savePetLayer —— 整条目写回', () => {
     assert.equal(res.status, 200);
     const saved = JSON.parse(readFileSync(h.packFile, 'utf8')) as Record<string, unknown>;
     assert.equal((saved.pets as Array<{ size: number }>)[0].size, 360, '实例字段应写回');
-    assert.equal(saved.whisperPrompt, 'GLM 的人设', '条目人设不得被白名单重建抹掉');
+    assert.deepEqual(saved.sleepStartTexts, ['GLM 的台词'], '条目级字段不得被白名单重建抹掉');
     assert.equal(saved.note, '手写的自定义键', '非白名单顶层字段应透传保留');
     const main = JSON.parse(readFileSync(h.userFile, 'utf8')) as { pets: Array<{ id: string }> };
     assert.deepEqual(

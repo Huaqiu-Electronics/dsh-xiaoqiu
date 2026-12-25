@@ -113,18 +113,6 @@ before(() => {
     // （resolveBalanceProvider 不命中 → S 里写 ok:false/unsupported，而不是靠抛错走到 fetch-error）
     agentDefaultModel: { currentSelection: () => ({ provider: 'no-such-provider', model: 'x' }) },
     credentials: { resolve: async () => undefined },
-    // 模型清单路由的数据源（与 DSH 模型选择器同源的宿主 llm 服务）：一个正常服务商 +
-    // 一个列不出模型的服务商（验证单点失败不拖垮整张清单）
-    llm: {
-      listProviders: () => [
-        { id: 'deepseek', name: 'DeepSeek' },
-        { id: 'broken', name: 'Broken' },
-      ],
-      listModels: async (provider: string) => {
-        if (provider === 'broken') throw new Error('adapter does not list models');
-        return [{ id: 'deepseek-chat', name: 'DeepSeek Chat' }];
-      },
-    },
   });
   assert.ok(handler, 'apply() 应注册 /dsh-pet-7340 prefix handler'); // 注册失败则整份测试无意义
 
@@ -165,33 +153,6 @@ after(() => {
   if (savedElectron === undefined) delete process.env.DSH_PET_ELECTRON_PATH;
   else process.env.DSH_PET_ELECTRON_PATH = savedElectron;
   rmSync(dir, { recursive: true, force: true });
-});
-
-describe('/models 路由 —— 设置页「AI 模型」下拉框的数据源', () => {
-  test('每个服务商连同它名下的模型一起返回（与 DSH 模型选择器同源）', async () => {
-    const r = await call('/dsh-pet-7340/models');
-    assert.equal(r.status, 200);
-    const body = JSON.parse(r.body) as {
-      providers: Array<{ id: string; name: string; models: Array<{ id: string; name: string }> }>;
-    };
-    assert.deepEqual(body.providers[0], {
-      id: 'deepseek',
-      name: 'DeepSeek',
-      models: [{ id: 'deepseek-chat', name: 'DeepSeek Chat' }],
-    });
-  });
-
-  test('单个服务商列不出模型 → 只让它空着，不拖垮整张清单', async () => {
-    const r = await call('/dsh-pet-7340/models');
-    const body = JSON.parse(r.body) as { providers: Array<{ id: string; models: unknown[] }> };
-    assert.equal(body.providers.length, 2, '一个服务商列不出模型不得让整个清单变空');
-    assert.deepEqual(body.providers[1].models, []);
-  });
-
-  test('非 GET → 405（只读端点）', async () => {
-    const r = await call('/dsh-pet-7340/models', 'POST');
-    assert.equal(r.status, 405);
-  });
 });
 
 describe('/state —— 轮询统一状态', () => {

@@ -6,7 +6,7 @@
  *
  * @module dsh-pet/runtime/electron-helper/preload
  */
-const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('petBridge', {
   // 宠物窗口逐帧跟随：x/y/width/height 是窗口内容区坐标（用于移动窗口），
@@ -44,11 +44,6 @@ contextBridge.exposeInMainWorld('petBridge', {
   setInputRegions(input) {
     ipcRenderer.send('pet:input-regions', input);
   },
-  // 文本输入拿到 DOM 焦点时向主进程要一次系统键盘焦点：X11 上 DOM 焦点不等于 X 键盘焦点，
-  // 窗口又是 showInactive 显示的，不要就一直打不了字（处理在 main/ipc.js）。
-  requestKeyboardFocus() {
-    ipcRenderer.send('pet:request-keyboard-focus');
-  },
   // 右键菜单「打开网站」：去向由主进程按宿主形态决定——桌面应用宿主唤起主窗口，否则用系统浏览器打开站点。
   openDshSite(url, scheme) {
     ipcRenderer.send('pet:open-site', { url, scheme });
@@ -57,20 +52,6 @@ contextBridge.exposeInMainWorld('petBridge', {
   // 协议名由渲染端给（成品配置的 main.revealScheme）；主进程按宿主形态门控，只有桌面应用宿主才真发。
   focusDshHost(scheme) {
     ipcRenderer.send('pet:focus-host', { scheme });
-  },
-  // 拖拽落到宠物上时取文件真实路径：浏览器侧的 File 没有路径，只有 Electron 的 webUtils 能拿。
-  // 老版本 Electron 没这个 API 时返回空串，渲染端退回按文件名让宿主查最近一次选中。
-  getPathForFile(file) {
-    try {
-      return webUtils && typeof webUtils.getPathForFile === 'function' ? webUtils.getPathForFile(file) : '';
-    } catch {
-      return '';
-    }
-  },
-  // 截一帧桌面（宠物所在那块屏）：一次性读取，不建流、不留存。
-  // 返回 { mediaType, data, width, height, bytes } 或 null（取不到画面）。
-  captureScreen() {
-    return ipcRenderer.invoke('pet:capture-screen');
   },
   // 宠物间碰撞（跨窗 broker）：位置与速度随 setBounds 捎带，主进程汇聚后广播；被撞方收 pet:hit 后按新初速抛出。
   onFlightStates(cb) {

@@ -17,6 +17,7 @@ import {
   goalUpdateAction,
   reduceWorkStatus,
   TASK_TEXT_MAX,
+  waitingPromptText,
   WorkStatusStore,
   type HostWorkStatusState,
 } from './work-status.ts';
@@ -228,5 +229,50 @@ describe('WorkStatusStore —— 按会话聚合与展示（issue #59）', () =>
       s.setState('high', order[i], 1);
       assert.equal(s.snapshot().state, order[i], `${order[i]} 应压过 ${order[i + 1]}`);
     }
+  });
+});
+
+describe('waitingPromptText —— 提问状态的气泡提示文本', () => {
+  test('ask_user_question：取问题文本，多题以「；」连接', () => {
+    assert.equal(
+      waitingPromptText({
+        type: 'tool/call',
+        data: { name: 'ask_user_question', arguments: '{"questions":[{"question":"选哪个？"},{"question":"要保存吗？"}]}' },
+      }),
+      '选哪个？；要保存吗？',
+    );
+  });
+
+  test('ask_user_question：解析失败 / 空问题 / 非提问工具 → null（回落配置文案）', () => {
+    assert.equal(waitingPromptText({ type: 'tool/call', data: { name: 'ask_user_question', arguments: 'not json' } }), null);
+    assert.equal(waitingPromptText({ type: 'tool/call', data: { name: 'ask_user_question', arguments: '{"questions":[]}' } }), null);
+    assert.equal(
+      waitingPromptText({ type: 'tool/call', data: { name: 'ask_user_question', arguments: '{"questions":[{"question":"   "}]}' } }),
+      null,
+    );
+    assert.equal(waitingPromptText({ type: 'tool/call', data: { name: 'read', arguments: '{}' } }), null);
+  });
+
+  test('approval/asked：与通知同口径「需要批准：工具「X」：原因」', () => {
+    assert.equal(
+      waitingPromptText({ type: 'approval/asked', data: { toolName: 'pwsh', reason: '执行删除命令' } }),
+      '需要批准：工具「pwsh」：执行删除命令',
+    );
+    assert.equal(waitingPromptText({ type: 'approval/asked', data: { toolName: 'pwsh' } }), '需要批准：工具「pwsh」');
+    assert.equal(waitingPromptText({ type: 'approval/asked', data: { reason: '需要写文件' } }), '需要批准：需要写文件');
+    assert.equal(waitingPromptText({ type: 'approval/asked', data: {} }), null);
+  });
+
+  test('超长问题按码点截断加省略号', () => {
+    const long = '问'.repeat(TASK_TEXT_MAX + 5);
+    const out = waitingPromptText({
+      type: 'tool/call',
+      data: { name: 'ask_user_question', arguments: JSON.stringify({ questions: [{ question: long }] }) },
+    });
+    assert.equal(out, '问'.repeat(TASK_TEXT_MAX) + '…');
+  });
+
+  test('其它事件 → null', () => {
+    assert.equal(waitingPromptText({ type: 'tool/result', data: {} }), null);
   });
 });

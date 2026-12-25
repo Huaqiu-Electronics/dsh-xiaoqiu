@@ -4,7 +4,13 @@
  * 不决定通知文案与档位（归 notify-events 与 shared/work-status），只做事件到判定的转接。
  * @module dsh-pet/src/host/plugin/session-watch
  */
-import { GOAL_UPDATE_TOOL, currentTaskFromTodo, goalUpdateAction, reduceWorkStatus } from '../work-status.ts';
+import {
+  GOAL_UPDATE_TOOL,
+  currentTaskFromTodo,
+  goalUpdateAction,
+  reduceWorkStatus,
+  waitingPromptText,
+} from '../work-status.ts';
 import { toolDetailFromEvent } from '../tool-detail.ts';
 import {
   agentErrorFrame,
@@ -291,7 +297,13 @@ export function registerSessionWatch(deps: SessionWatchInput): void {
       // 还有操作没完就把档位压回 working：结果档与「仍在执行」的文案同时出现会自相矛盾。
       if (outcome?.keepWorking) next = 'working';
       const changed = workStatus.setState(sessionId, next, seq);
-      if (outcome?.task !== undefined) workStatus.setTask(sessionId, outcome.task);
+      // 提问（waiting）时气泡优先展示用户实际要回答的问题 / 审批请求；取不到才回落到配置档位文案。
+      // 其它档位沿用现有任务详情（tool/call 的具体动作 / todo 清单）。
+      const nextTask =
+        next === 'waiting'
+          ? waitingPromptText(event as Parameters<typeof waitingPromptText>[0])
+          : outcome?.task;
+      if (nextTask !== undefined) workStatus.setTask(sessionId, nextTask);
       publishWorkStatus(); // 档位或文案变了 → 写 S（内容没变时它自己会短路，不产生多余写入）
       // 同会话同状态不重复更新（防刷屏）：写已经落定，这里只负责跳过终态清理的重排
       if (!changed) return;

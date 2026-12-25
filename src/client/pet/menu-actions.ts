@@ -31,8 +31,6 @@ export interface MenuActionDeps {
   playOnce: (anim: string, playbackId: string | null) => void;
   /** 清掉会话位置，回到配置角落。 */
   resetPosition: () => void;
-  /** 打开对话弹窗。 */
-  openChat: () => void;
   /** 上报点播回执。 */
   report: (playbackId: string, status: 'failed', reason: string) => void;
   /** 显示开关切换后，把宿主回的成品聚合交给容器重渲染。 */
@@ -104,7 +102,7 @@ export function createMenuActions(deps: MenuActionDeps): MenuActions {
 
   const run = (leaf: MenuLeaf, playbackId?: string, keepFacing = false, hostInstruction = false): void => {
     // 睡觉：打扰类动作在点击这一刻就拒绝——弹一句台词，什么都不执行。
-    // 放在最前面是有意的：对话弹窗、待办面板、动作点播都是纯前端行为，宿主闸门拦不到它们。
+    // 放在最前面是有意的：动作点播是纯前端行为，宿主闸门拦不到它。
     // hostInstruction：宿主写进 pets.<id>.anim 的显式指令（第三方带锁点播 / 外部驱动）不在此判——
     // 该不该放行由宿主闸门按「锁优先」决定；渲染端再拦一次会输给叶子到达的时序差。
     if (
@@ -135,45 +133,6 @@ export function createMenuActions(deps: MenuActionDeps): MenuActions {
       const route = leaf.action === 'sleep' ? '/sleep' : '/wake';
       console.info('[dsh-pet] 菜单' + (leaf.action === 'sleep' ? '睡觉' : '起来') + ' pet=' + petId);
       fireAction(ROUTE_PATH + route + '?pet=' + encodeURIComponent(petId), leaf.action === 'sleep' ? '睡觉' : '起来');
-      return;
-    }
-    if (leaf.action === 'show-balance') {
-      // 动作端点让宿主刷新并写入 /state，页面什么都不用做。
-      // 带 pet：这次只让被点的那只弹气泡；surface=any = 点菜单的一端不一定是渲染端。
-      console.info('[dsh-pet] 菜单查看余额 pet=' + petId);
-      fireAction(ROUTE_PATH + '/balance?pet=' + encodeURIComponent(petId) + '&surface=any', '余额刷新动作');
-      return;
-    }
-    if (leaf.action === 'show-balance-provider') {
-      // 「查询列表」点的那一家：只覆盖本次刷新用的服务商，不写配置；宿主未注册该 id 时余额叶子回 unsupported。
-      const provider = leaf.provider;
-      if (!provider) return;
-      console.info('[dsh-pet] 菜单查询余额服务 pet=' + petId + ' provider=' + provider);
-      fireAction(
-        ROUTE_PATH +
-          '/balance?pet=' +
-          encodeURIComponent(petId) +
-          '&surface=any&provider=' +
-          encodeURIComponent(provider),
-        '余额刷新动作',
-      );
-      return;
-    }
-    if (leaf.action === 'show-environment') {
-      // 与余额同一套：宿主强制刷新并写 sections.env，气泡由 /state 驱动。
-      // surface=any：点菜单的这一端不一定就是渲染端，宿主只按 petId 记给气泡。
-      console.info('[dsh-pet] 菜单查询天气 pet=' + petId);
-      fireAction(ROUTE_PATH + '/environment?pet=' + encodeURIComponent(petId) + '&surface=any&fresh=1', '天气查询动作');
-      return;
-    }
-    if (leaf.action === 'whisper') {
-      // 手动碎碎念：文本随长轮询送达，不受 whisperEnabled 限制；surface 必填，本页面就是网页端。
-      console.info('[dsh-pet] 菜单触发碎碎念 pet=' + petId);
-      fireAction(ROUTE_PATH + '/whisper?pet=' + encodeURIComponent(petId) + '&surface=web', '碎碎念手动触发');
-      return;
-    }
-    if (leaf.action === 'chat') {
-      deps.openChat();
       return;
     }
     if (leaf.action === 'set-display') {

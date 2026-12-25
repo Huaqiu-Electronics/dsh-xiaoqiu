@@ -8,11 +8,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { balanceProvidersBranch, buildMoreBranch, isSleepAllowedAction, readMenuItems } from './tree.ts';
+import { buildMoreBranch, isSleepAllowedAction, readMenuItems } from './tree.ts';
 
 describe('isSleepAllowedAction —— 睡着时仍然放行的动作', () => {
   test('睡觉 / 起来 / 维护类 / 第三方菜单项放行', () => {
-    for (const action of ['sleep', 'wake', 'home', 'set-display', 'reload', 'third-party']) {
+    for (const action of ['sleep', 'wake', 'home', 'set-display', 'third-party']) {
       assert.equal(isSleepAllowedAction(action), true, action + ' 应放行');
     }
   });
@@ -23,29 +23,6 @@ describe('isSleepAllowedAction —— 睡着时仍然放行的动作', () => {
     }
     // 点播动画的叶子只有 anim、没有 action
     assert.equal(isSleepAllowedAction(undefined), false);
-  });
-});
-
-describe('balanceProvidersBranch —— 「查询列表」：按注册顺序列出余额服务商', () => {
-  test('没有注册的服务商 → null（菜单里不出现空子菜单）', () => {
-    assert.equal(balanceProvidersBranch([]), null);
-  });
-
-  test('一项 = 一个叶子，label 用展示名、provider 带 id', () => {
-    assert.deepEqual(
-      balanceProvidersBranch([
-        { id: 'commandcode', name: 'Command Code' },
-        { id: 'opencode-go', name: 'OpenCode Go' },
-      ]),
-      {
-        id: 'balance-list',
-        label: '查询列表',
-        children: [
-          { label: 'Command Code', action: 'show-balance-provider', provider: 'commandcode' },
-          { label: 'OpenCode Go', action: 'show-balance-provider', provider: 'opencode-go' },
-        ],
-      },
-    );
   });
 });
 

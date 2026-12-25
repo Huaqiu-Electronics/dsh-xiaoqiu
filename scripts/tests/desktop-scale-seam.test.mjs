@@ -234,8 +234,6 @@ function createMockHost() {
       ...config.pets[0],
       size: PET_SIZE_PX,
       fixedEnabled: true,
-      balanceEnabled: false,
-      whisperEnabled: false,
       workStatusEnabled: false,
       display: 'both',
       position: { corner: 'top-left', marginX: 200, marginY: 100 },

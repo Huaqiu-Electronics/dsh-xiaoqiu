@@ -34,6 +34,7 @@ const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolv
  */
 function make(activity: unknown[] = [], silentEnabled = false) {
   const states = new Map<string, string>();
+  const tasks = new Map<string, string | null>();
   const cleaned: string[] = [];
   let published = 0;
   const handlers: Array<(session: unknown, event: unknown) => void> = [];
@@ -53,11 +54,15 @@ function make(activity: unknown[] = [], silentEnabled = false) {
       states.set(sessionId, state);
       return true;
     },
-    setTask: () => {},
+    setTask: (sessionId: string, task: string | null) => {
+      tasks.set(sessionId, task);
+      return true;
+    },
     has: (sessionId: string) => states.has(sessionId),
     stateOf: (sessionId: string) => states.get(sessionId) ?? null,
     clear: (sessionId: string) => {
       states.delete(sessionId);
+      tasks.delete(sessionId);
     },
   };
   registerSessionWatch({
@@ -85,6 +90,7 @@ function make(activity: unknown[] = [], silentEnabled = false) {
   };
   return {
     states,
+    tasks,
     cleaned,
     emit,
     cleanups,
@@ -227,5 +233,51 @@ describe('工作状态监听的完成态闸门', () => {
     await settle();
 
     assert.equal(h.states.get('s1'), 'success');
+  });
+});
+
+describe('提问（waiting）气泡文案接线', () => {
+  test('ask_user_question：写 waiting 档并把问题文本写进气泡', () => {
+    const h = make();
+    const session = { header: { id: 's1' } };
+
+    h.emit(session, {
+      type: 'tool/call',
+      seq: 1,
+      data: {
+        name: 'ask_user_question',
+        arguments: '{"questions":[{"question":"要改哪里？"},{"question":"顺便说下背景"}]}',
+      },
+    });
+
+    assert.equal(h.states.get('s1'), 'waiting');
+    assert.equal(h.tasks.get('s1'), '要改哪里？；顺便说下背景');
+  });
+
+  test('approval/asked：写 waiting 档并把审批请求写进气泡', () => {
+    const h = make();
+    const session = { header: { id: 's1' } };
+
+    h.emit(session, {
+      type: 'approval/asked',
+      seq: 1,
+      data: { toolName: 'pwsh', reason: '需要执行删除命令' },
+    });
+
+    assert.equal(h.states.get('s1'), 'waiting');
+    assert.equal(h.tasks.get('s1'), '需要批准：工具「pwsh」：需要执行删除命令');
+  });
+
+  test('ask_user_question 缺问题文本：清掉旧文案（回落配置档位文案）', () => {
+    const h = make();
+    const session = { header: { id: 's1' } };
+
+    h.emit(session, { type: 'tool/call', seq: 1, data: { name: 'read', arguments: '{"file_path":"a.ts"}' } });
+    assert.equal(h.states.get('s1'), 'working');
+    assert.ok(h.tasks.get('s1'));
+
+    h.emit(session, { type: 'tool/call', seq: 2, data: { name: 'ask_user_question', arguments: 'not json' } });
+    assert.equal(h.states.get('s1'), 'waiting');
+    assert.equal(h.tasks.get('s1'), null);
   });
 });

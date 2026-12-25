@@ -25,8 +25,6 @@ test(
         ...config.pets[0],
         size: 150,
         fixedEnabled: true,
-        balanceEnabled: false,
-        whisperEnabled: false,
         workStatusEnabled: false,
         display: 'both',
         position: { corner: 'top-left', marginX: 200, marginY: 0 },

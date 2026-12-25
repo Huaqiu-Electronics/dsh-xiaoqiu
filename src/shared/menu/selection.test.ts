@@ -15,18 +15,18 @@ describe('menuSelectionRows —— 配置摊成行', () => {
   });
 
   test('配了部分项：已显示按配置顺序在前，未显示按目录顺序在后', () => {
-    const { shown, hidden } = splitMenuRows(menuSelectionRows(['chat', 'show-balance']));
-    assert.deepEqual(ids(shown), ['chat', 'show-balance'], '已显示按配置顺序');
+    const { shown, hidden } = splitMenuRows(menuSelectionRows(['display', 'home']));
+    assert.deepEqual(ids(shown), ['display', 'home'], '已显示按配置顺序');
     assert.deepEqual(
-      hidden.slice(0, 2).map((row) => row.id),
-      MENU_ORDER.filter((id) => id !== 'chat' && id !== 'show-balance').slice(0, 2),
+      hidden.map((row) => row.id),
+      MENU_ORDER.filter((id) => id !== 'display' && id !== 'home'),
       '未显示按目录顺序补齐',
     );
   });
 
   test('目录外的键与重复键被丢弃', () => {
-    const { shown } = splitMenuRows(menuSelectionRows(['nope', 'chat', ' chat ', 'whisper']));
-    assert.deepEqual(ids(shown), ['chat', 'whisper'], '未知键丢弃，重复键只留第一次');
+    const { shown } = splitMenuRows(menuSelectionRows(['nope', 'display', ' display ', 'home']));
+    assert.deepEqual(ids(shown), ['display', 'home'], '未知键丢弃，重复键只留第一次');
   });
 });
 
@@ -37,9 +37,9 @@ describe('menuSelectionConfig —— 行折回配置', () => {
   });
 
   test('隐藏一项：输出不含它，其余保持顺序', () => {
-    const rows = setMenuRowOn(menuSelectionRows(undefined), 'chat', false);
+    const rows = setMenuRowOn(menuSelectionRows(undefined), 'display', false);
     const config = menuSelectionConfig(rows);
-    assert.ok(!config.includes('chat'), '隐藏的项不该出现在配置里');
+    assert.ok(!config.includes('display'), '隐藏的项不该出现在配置里');
     assert.equal(config.length, MENU_ORDER.length - 1, '其余项应全部保留');
   });
 
@@ -51,22 +51,22 @@ describe('menuSelectionConfig —— 行折回配置', () => {
 
 describe('setMenuRowOn —— 勾选挪位', () => {
   test('隐藏：该项移到「未显示」段末尾', () => {
-    const rows = setMenuRowOn(menuSelectionRows(undefined), 'chat', false);
+    const rows = setMenuRowOn(menuSelectionRows(undefined), 'display', false);
     const { shown, hidden } = splitMenuRows(rows);
-    assert.ok(!ids(shown).includes('chat'), '隐藏后不该留在已显示段');
-    assert.equal(ids(hidden)[ids(hidden).length - 1], 'chat', '应排到未显示段末尾');
+    assert.ok(!ids(shown).includes('display'), '隐藏后不该留在已显示段');
+    assert.equal(ids(hidden)[ids(hidden).length - 1], 'display', '应排到未显示段末尾');
   });
 
   test('重新显示：追加到「已显示」段末尾，而不是插回原位', () => {
-    const hiddenOnce = setMenuRowOn(menuSelectionRows(undefined), 'chat', false);
-    const restored = setMenuRowOn(hiddenOnce, 'chat', true);
+    const hiddenOnce = setMenuRowOn(menuSelectionRows(undefined), 'display', false);
+    const restored = setMenuRowOn(hiddenOnce, 'display', true);
     const { shown } = splitMenuRows(restored);
-    assert.equal(ids(shown)[ids(shown).length - 1], 'chat', '加回时应追加到末尾');
+    assert.equal(ids(shown)[ids(shown).length - 1], 'display', '加回时应追加到末尾');
   });
 
   test('状态没变时原样返回（不制造多余渲染）', () => {
     const rows = menuSelectionRows(undefined);
-    assert.deepEqual(setMenuRowOn(rows, 'chat', true), rows);
+    assert.deepEqual(setMenuRowOn(rows, 'display', true), rows);
   });
 });
 
@@ -82,12 +82,12 @@ describe('moveShownMenuRow —— 段内重排', () => {
   });
 
   test('拖到未显示的项上：不做任何改变', () => {
-    const hiddenOnce = setMenuRowOn(menuSelectionRows(undefined), 'chat', false);
-    assert.deepEqual(moveShownMenuRow(hiddenOnce, 'whisper', 'chat'), hiddenOnce);
+    const hiddenOnce = setMenuRowOn(menuSelectionRows(undefined), 'display', false);
+    assert.deepEqual(moveShownMenuRow(hiddenOnce, 'home', 'display'), hiddenOnce);
   });
 
   test('源与目标相同时原样返回', () => {
     const rows = menuSelectionRows(undefined);
-    assert.deepEqual(moveShownMenuRow(rows, 'chat', 'chat'), rows);
+    assert.deepEqual(moveShownMenuRow(rows, 'home', 'home'), rows);
   });
 });

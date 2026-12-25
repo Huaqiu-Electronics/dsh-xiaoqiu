@@ -205,7 +205,6 @@ export function createCardRuntime(rt: PetRuntime) {
       applyMerged: (merged) => petBridge.reload(merged),
       faceLeft: () => actions.setFacing('left'),
       isFacingRight: () => card.facingRef.current === 'right',
-      openChat: () => {},
       petId: cfg.id,
       playOnce: (anim, playbackId) => {
         actions.setOnce(true);

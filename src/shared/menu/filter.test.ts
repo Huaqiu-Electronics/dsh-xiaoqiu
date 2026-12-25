@@ -11,9 +11,9 @@ const leaf = (action: MenuLeaf['action'], label = String(action)): MenuLeaf => (
 
 /** 覆盖叶子、带 id 的分支、没有 id 的分支三种形态。 */
 const tree = (): MenuNode[] => [
-  leaf('show-balance', '查看余额'),
-  leaf('whisper', '碎碎念'),
-  leaf('chat', '对话'),
+  leaf('sleep', '睡觉'),
+  leaf('set-display', '显示开关'),
+  leaf('home', '回到初始位置'),
   { id: 'anim', label: '动作', children: [] } satisfies MenuBranch,
   { label: '无 id 分支', children: [] } satisfies MenuBranch,
 ];
@@ -26,34 +26,34 @@ describe('applyMenuConfig —— 一级菜单选显', () => {
   });
 
   test('列出即显示，数组顺序即显示顺序', () => {
-    const out = applyMenuConfig(tree(), ['chat', 'show-balance']);
+    const out = applyMenuConfig(tree(), ['sleep', 'home']);
     assert.deepEqual(
       out.map((node) => node.label),
-      ['对话', '查看余额'],
+      ['睡觉', '回到初始位置'],
       '只留列出的两项，且按配置顺序',
     );
   });
 
   test('未列出的项不显示', () => {
-    const out = applyMenuConfig(tree(), ['whisper']);
+    const out = applyMenuConfig(tree(), ['display']);
     assert.equal(out.length, 1, '只应剩一项');
-    assert.equal(out[0]?.label, '碎碎念');
+    assert.equal(out[0]?.label, '显示开关');
   });
 
   test('未知键静默忽略，不影响其它项', () => {
-    const out = applyMenuConfig(tree(), ['不存在的键', 'chat']);
+    const out = applyMenuConfig(tree(), ['不存在的键', 'home']);
     assert.deepEqual(
       out.map((node) => node.label),
-      ['对话'],
+      ['回到初始位置'],
       '未知键既不报错也不占位',
     );
   });
 
   test('重复键只出现一次，停在第一次的位置', () => {
-    const out = applyMenuConfig(tree(), ['chat', 'show-balance', 'chat']);
+    const out = applyMenuConfig(tree(), ['home', 'sleep', 'home']);
     assert.deepEqual(
       out.map((node) => node.label),
-      ['对话', '查看余额'],
+      ['回到初始位置', '睡觉'],
       '同一个键第二次出现应被丢弃',
     );
   });
@@ -72,10 +72,10 @@ describe('applyMenuConfig —— 一级菜单选显', () => {
   });
 
   test('键前后空白被裁掉，纯空白键忽略', () => {
-    const out = applyMenuConfig(tree(), [' chat ', '   ']);
+    const out = applyMenuConfig(tree(), [' home ', '   ']);
     assert.deepEqual(
       out.map((node) => node.label),
-      ['对话'],
+      ['回到初始位置'],
       '空白不该让一项失效，也不该凭空多一项',
     );
   });
@@ -83,7 +83,7 @@ describe('applyMenuConfig —— 一级菜单选显', () => {
 
 describe('menuKeyOf —— 节点键', () => {
   test('叶子取 action', () => {
-    assert.equal(menuKeyOf(leaf('chat')), 'chat');
+    assert.equal(menuKeyOf(leaf('home')), 'home');
   });
 
   test('睡眠入口的 wake 归一成 sleep，配置只需记一个键', () => {

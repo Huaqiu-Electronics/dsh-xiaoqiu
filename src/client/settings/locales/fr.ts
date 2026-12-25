@@ -17,7 +17,7 @@ export const fr: Record<Key, string> = {
   avatarUploading: 'Envoi…',
   avatarUploaded: 'Avatar mis à jour',
   petCardHint:
-    'Réglages par compagnon : nom / taille / affichage / coin / décalages / les quatre interrupteurs de fonctionnalités. Cliquez sur « Enregistrer » en bas pour appliquer immédiatement.',
+    'Réglages par compagnon : nom / taille / affichage / coin / décalages / les deux interrupteurs de fonctionnalités. Cliquez sur « Enregistrer » en bas pour appliquer immédiatement.',
   globalTitle: 'Interrupteurs globaux',
   globalHint:
     "Partagés par tous les compagnons (un pet pack peut les remplacer dans son propre fichier de type). Ces interrupteurs ne modifient que l'état local et sont écrits dans la configuration utilisateur lors de l'enregistrement (jamais immédiatement) ; les notifications système sont relues juste après l'enregistrement, sans rafraîchir la page.",
@@ -25,30 +25,13 @@ export const fr: Record<Key, string> = {
   marginXHint: "Distance horizontale au coin choisi (px) ; n'importe quel nombre.",
   marginYHint: "Distance verticale au coin choisi (px) ; n'importe quel nombre.",
   // 「/」命令菜单的行标题（图标由 app.ts 经 command-faces.ts 补上）。
-  'cmd.chat': 'Discussion',
   'cmd.pet': 'Compagnon',
-  'cmd.balance': 'Solde',
-  'shortcut.open': 'Ouvrir le chat du compagnon',
-  'shortcut.chat': 'Ouvrir la fenêtre de chat',
-  'shortcut.hear': 'Saisie vocale',
-  'shortcut.capture': 'Capture d’écran vers le chat',
   shortcutCardTitle: 'Raccourcis',
   shortcutCardHint: 'Deux groupes une fois déployé : raccourcis du compagnon et raccourcis globaux.',
-  shortcutRowChat: 'Ouvrir le chat',
-  shortcutRowHold: 'Maintenir pour parler',
-  shortcutRowHear: 'Saisie vocale',
-  shortcutRowCapture: 'Capture d’écran',
-  shortcutRowPaste: 'Coller une image',
-  shortcutRowTodo: 'Tâches',
-  shortcutRowNote: 'Notes',
   shortcutRowSleep: 'Dormir / réveiller',
-  shortcutRowSidebar: 'Ouvrir le chat latéral',
   shortcutGroupPet: 'Raccourcis du compagnon',
   shortcutGroupPetHint:
     'Sur le web, il suffit de survoler le compagnon. Dans la fenêtre du bureau, cliquez d’abord sur le compagnon pour qu’il prenne le focus clavier.',
-  shortcutGroupGlobal: 'Raccourcis globaux',
-  shortcutGroupGlobalHint:
-    'Distribués par DSH dans le web et la fenêtre du bureau ; modifiables dans Réglages → Général → Raccourcis.',
   petsLabel: 'Compagnons',
   add: 'Ajouter un compagnon',
   remove: 'Supprimer',
@@ -66,22 +49,12 @@ export const fr: Record<Key, string> = {
   nameLabel: 'Nom',
   nameHint:
     "Affiché au survol du compagnon et ajouté aux personas de l'IA (« votre nom est X »). Les doublons sont permis ; laissé vide, l'identifiant du compagnon est utilisé.",
-  personaLabel: 'Persona (facultatif)',
-  personaHint:
-    "Ne concerne que ce compagnon. Laissez vide pour suivre le persona de l'entrée — le texte grisé dans le champ est exactement celui-ci. Le system réellement envoyé au modèle = ce texte + la ligne « votre nom est <nom> » ajoutée automatiquement + le contexte temporel courant ; ne répétez donc ni le nom ni la date ici.",
-  personaCount: '{n} caractères',
-  balanceEnabled: 'Fonction solde',
-  balanceEnabledHint:
-    "Une fois activée, ce compagnon joue l'animation de solde et affiche la bulle ; le solde est rafraîchi en arrière-plan par minuterie (30 min par défaut). Désactivé = plus de rafraîchissement auto ; le clic droit reste disponible.",
-  whisperEnabled: 'Murmures',
-  whisperEnabledHint:
-    "Une fois activé, ce compagnon génère une phrase via l'IA à intervalle régulier et joue l'animation de murmure (persona = le champ ci-dessous ; 5 min par défaut) ; désactivé = plus de somniloquie non plus, le clic droit reste disponible.",
   workStatusEnabled: "Suivi de l'état de travail",
   workStatusEnabledHint:
     "Une fois activé, ce compagnon suit l'état de travail de DSH : réflexion / travail / attente de confirmation / terminé / erreur déclenchent l'animation correspondante et une bulle (le pool se trouve au niveau supérieur de la configuration ; écoute seule, aucun appel au modèle).",
   fixedEnabled: 'Compagnon fixe',
   fixedEnabledHint:
-    "Une fois activé, la chaîne aléatoire ne fait plus se retourner ni s'éloigner le compagnon — seules les actions sur place sont jouées. Les déclenchements par menu contextuel et par API, ainsi que les animations solde / murmure / état de travail, ne sont pas affectés.",
+    "Une fois activé, la chaîne aléatoire ne fait plus se retourner ni s'éloigner le compagnon — seules les actions sur place sont jouées. Les déclenchements par menu contextuel et par API, ainsi que les animations d’état de travail ne sont pas affectées.",
   displayLabel: 'Afficher le compagnon',
   displayHint: 'Activé = visible dans le navigateur et sur le bureau ; désactivé = masqué partout. Aucun côté à choisir : le bureau affiche le compagnon de bureau, le navigateur celui du web.',
   'display.both': 'Visible',
@@ -109,9 +82,6 @@ export const fr: Record<Key, string> = {
     "La configuration utilisateur peut remplacer la liste des compagnons / les pools d'animation / les poids ; rechargez la page ou redémarrez pour appliquer : rafraîchissez la page dans le navigateur, ou sur le bureau, clic droit sur un compagnon → « Recharger la configuration » (reconstruit toutes les fenêtres de compagnons). La configuration par défaut est la référence complète.",
   defaultConfig: 'Configuration par défaut (lecture seule, référence complète)',
   userConfig: 'Configuration utilisateur (remplacements personnalisés)',
-  todosFile: 'Données de tâches (texte, échéance et état ; les supprimer vide toutes les tâches)',
-  notesFile:
-    'Données de notes (titre, contenu, catégorie, état épinglé/archivé et tâche liée ; les supprimer vide toutes les notes)',
   animationDir: 'Dossier des animations (pour ajouter ou personnaliser des animations)',
   logFile: 'Fichier journal (pour le dépannage ; peut être vidé)',
   logFileNote:
@@ -150,59 +120,12 @@ export const fr: Record<Key, string> = {
   clickSoundToggle: 'Son au clic',
   clickSoundToggleHint:
     "Joue le son intégré (assets/sound/click-duck.wav, volume 0,5) quand on clique sur un compagnon ; les clics répétés en moins de 100 ms ne sonnent qu'une fois, donc plusieurs compagnons ne se superposent jamais. Désactivez-le pour un silence total. Écrit dans la configuration utilisateur avec « Enregistrer ».",
-  chatAnimationToggle: 'Actions en discussion',
-  chatAnimationToggleHint:
-    "Une fois activé, la requête de discussion transporte la liste des animations jouables (toutes les actions de animations.categories) : si le modèle estime que la réplique joue réellement l'une d'elles, le compagnon la joue immédiatement ; sinon il répond seulement en texte. Tokens : chaque message transporte toute la liste ; désactivé, rien n'est ajouté. Valeur par défaut globale pour tous les compagnons (un pet pack peut la surcharger dans son propre fichier de configuration).",
   confineToggle: "Limiter à l'écran actuel",
   confineToggleHint:
     "Multi-écrans : une fois activé, le compagnon reste sur l'écran où il se trouve — un compagnon lancé ne rebondit que sur l'écran du relâchement (les jointures d'écrans font office de murs, il ne passe pas sur l'écran voisin) et l'errance autonome ne se fait que sur l'écran actuel (tout pas qui franchirait la jointure est annulé). Désactivé, il traverse les écrans comme d'habitude. Mode bureau uniquement — l'overlay du navigateur reste de toute façon dans la zone visible.",
   trayToggle: 'Zone de notification',
   trayToggleHint:
     "Affiche une icône dans la zone de notification (barre de menus sur macOS) dès que le mode bureau démarre. Elle liste tous les compagnons de la configuration et permet de basculer chacun entre bureau et web / aucun — y compris ceux qui ne sont pas sur le bureau et n'ont donc aucune fenêtre à cliquer droit. Une fois désactivée, ramener un compagnon sur le bureau exige d'ouvrir le navigateur (la page de configuration, ou un clic droit sur le compagnon web). Windows range déjà ces icônes dans le panneau « icônes masquées ». Mode bureau uniquement.",
-  voiceTitle: 'Synthèse vocale',
-  voiceHint:
-    "Quatre interrupteurs et une voix : chaque type de parole a son propre interrupteur, aucun ne dépend d'un autre. Tout est désactivé par défaut et écrit dans la configuration utilisateur lors de l'enregistrement (jamais immédiatement).",
-  voiceEnabled: 'Lire les murmures manuels',
-  voiceEnabledHint:
-    "Lit les murmures déclenchés par le clic droit ou une commande slash, ainsi que les réponses de discussion. Le bouton haut-parleur du panneau de discussion lit une seule réplique dès que vous appuyez. Cela ne décide que du son émis : bulles, mémoire de discussion et pop-ups de notification système restent intacts ; un échec de synthèse est seulement journalisé et n'interrompt jamais la conversation.",
-  voiceWhisperEnabled: 'Lire les murmures',
-  voiceWhisperEnabledHint:
-    "Lit le murmure généré périodiquement. Désactivé par défaut — les murmures sont une narration de fond et ne doivent pas faire de bruit sans qu'on le demande.",
-  voiceTodoEnabled: 'Lire les rappels de tâches',
-  voiceTodoEnabledHint:
-    "Lit un rappel de tâche à son échéance (la bulle s'affiche toujours ; cet interrupteur décide seulement s'il est lu). Désactivé par défaut.",
-  voiceNotifyEnabled: "Lire l'état de travail",
-  voiceNotifyEnabledHint:
-    "Lit une réplique d'état de travail configurée quand une tâche se termine, échoue ou attend votre confirmation. Comme les notifications système, elle n'est lue que lorsque vous n'êtes pas sur cette page (autre application, sans focus, réduite) — aucune interruption pendant que vous regardez l'écran. Seule la réplique configurée est lue, jamais le détail de la tâche. Désactivé par défaut.",
-  voiceNameLabel: 'Voix',
-  voiceNameHint:
-    "Quelle voix lit le texte. Les voix viennent de l'implémentation de synthèse ; d'autres apparaissent avec une autre implémentation.",
-  memoryTitle: 'Mémoire à long terme',
-  memoryHint:
-    'Quelle implémentation de mémoire traite les conversations. L’adresse et le jeton ci-dessous appartiennent à PowerContext et sont masqués pour les autres.',
-  memoryProviderLabel: 'Mémoire à long terme',
-  memoryProviderHint:
-    "Quelle implémentation de mémoire les conversations utilisent. Celle intégrée ne porte que la fenêtre récente ; d'autres options apparaissent dès qu'un plugin de mémoire tiers est installé. L'id choisi est écrit dans la configuration et, s'il est inconnu, on retombe sur l'intégré avec une ligne de journal.",
-  powercontextEndpointLabel: 'Adresse de PowerContext',
-  powercontextEndpointHint: 'Adresse racine de votre serveur PowerContext local, par exemple http://127.0.0.1:8000.',
-  powercontextTokenLabel: 'Jeton d’accès',
-  powercontextTokenHint:
-    'Laissez vide si le serveur n’a pas d’authentification. Le jeton reste dans la configuration locale et n’apparaît jamais dans les journaux.',
-  optimizeQuery: 'Optimisation des requêtes',
-  optimizeQueryHint:
-    'Activé, un modèle réécrit votre phrase en requête de recherche et joint les deux derniers tours pour résoudre les références. Désactivé par défaut : les références visent en général ce qui vient d’être dit, déjà présent dans l’historique.',
-  balanceTitle: 'Solde',
-  balanceHint: 'Quel fournisseur interroge le solde ; suit par défaut le fournisseur de discussion.',
-  balanceProviderLabel: 'Fournisseur du solde',
-  balanceProviderHint:
-    'Quel fournisseur interroge le solde. Par défaut, il suit le fournisseur de discussion et réutilise sa clé enregistrée ; en choisir un précis utilise la clé enregistrée pour celui-ci. Les options viennent des fournisseurs enregistrés : il en apparaît davantage avec des greffons de solde tiers.',
-  balanceProviderFollow: 'Suivre le fournisseur de discussion',
-  speechProviderLabel: 'Reconnaissance vocale',
-  speechProviderHint:
-    "Quelle implémentation transcrit l'enregistrement. Plusieurs options n'apparaissent qu'avec un plugin de saisie vocale installé ; le choix est enregistré et un fournisseur absent échoue au lieu de basculer.",
-  voiceVolumeLabel: 'Volume',
-  voiceVolumeHint:
-    'Volume de lecture en décimal 0–1 : 1 correspond au volume maximal (100 %), 0 coupe le son. Seule l’intensité change et l’audio n’est pas resynthétisé, donc le régler ne coûte rien de plus. Les quatre types de parole partagent ce même volume.',
   menuTitle: 'Menu contextuel',
   menuHint:
      "Premier niveau uniquement : un clic masque, un autre le remet à la fin ; faites glisser la poignée ⠿ pour réordonner. Les pools d'actions ne changent pas.",
@@ -210,16 +133,7 @@ export const fr: Record<Key, string> = {
   menuShown: 'Affichés',
   menuHidden: 'Masqués',
   menuReset: 'Rétablir',
-  menuDesktop: 'Bureau',
   menuGrip: 'Glisser pour réordonner',
-  environmentTitle: 'Environnement et localisation',
-  environmentHint: 'Quelle ville sert à la météo. Les modifications sont écrites avec « Enregistrer ».',
-  environmentCityLabel: 'Ville',
-  environmentCityHint: 'Saisissez un nom de ville — forme courte ou officielle complète.',
-  environmentCityPlaceholder: 'Vide = automatique',
-  environmentDetect: 'Détecter',
-  environmentDetected: 'Rempli : {city}',
-  environmentDetectFailed: 'Échec de la détection — saisissez la ville manuellement',
   cardReset: 'Rétablir les valeurs',
   confirmReset:
     'Rétablir les valeurs ? Les champs de cette carte reviendront aux valeurs par défaut intégrées et seront enregistrés immédiatement ; vos modifications sur cette carte seront perdues.',
@@ -275,12 +189,6 @@ export const fr: Record<Key, string> = {
   fontSizeLabel: 'Taille de police (px)',
   fontSizeHint:
     "Taille du texte des bulles ; l'infobulle et les petites lignes de la bulle suivent proportionnellement. Plage 4 à 200.",
-  notePanelScaleLabel: 'Taille du panneau de notes',
-  notePanelScaleHint:
-    "N'affecte que la taille du panneau de notes : compact / standard / large changent la taille du panneau (plus de lignes visibles) ; la taille du texte suit toujours le réglage ci-dessus. Les bulles et la liste des tâches ne changent pas.",
-  'notePanelScale.compact': 'Compact',
-  'notePanelScale.standard': 'Standard',
-  'notePanelScale.loose': 'Large',
   fontFollowToggle: "Mettre la police à l'échelle du compagnon",
   fontFollowToggleHint:
     'Activé (par défaut) : la police grandit avec le compagnon — à 462 px de largeur, elle correspond exactement à la taille ci-dessus. Désactivé : la taille reste fixe quelle que soit la taille du compagnon.',
@@ -293,31 +201,6 @@ export const fr: Record<Key, string> = {
   'font.simsun': 'SimSun',
   'font.comic': 'Comic Sans MS',
   'font.system': 'Police système',
-  modelTitle: 'Discussion et modèles',
-  modelHint:
-    "Quel modèle utilisent les murmures et la discussion, et combien d'historique chaque requête transporte. « Suivre la conversation actuelle » utilise le modèle de votre conversation en cours (par défaut). Valeur globale par défaut : s'applique à tous les compagnons, et un pet pack peut la remplacer dans son propre fichier de type. Les options viennent de la même source que le sélecteur de modèles de DSH, fournies en direct par l'hôte.",
-  modelFollow: 'Suivre la conversation actuelle',
-  modelSearch: 'Rechercher un modèle…',
-  modelEmpty: 'Aucun modèle correspondant.',
-  modelNoModels: 'Aucun modèle disponible.',
-  modelLoading: 'Actualisation de la liste des modèles…',
-  modelTriggerAria: 'Choisir un modèle, actuellement {model}',
-  modelUnknown: ' (configuration actuelle, absent de la liste)',
-  modelNone: 'Aucun modèle disponible pour ce fournisseur',
-  whisperModelLabel: 'Modèle des murmures',
-  chatModelLabel: 'Modèle de discussion',
-  modelFieldHint:
-    '« Suivre la conversation actuelle » utilise le modèle de la conversation ; si un modèle choisi échoue, le plugin revient au modèle de la conversation et réessaie une fois.',
-  invalidModel:
-    'Vérifiez les réglages de modèle : choisissez à la fois un fournisseur et un modèle, ou laissez les deux vides (suivre la conversation actuelle).',
-  modelCatalogFailed:
-    'Échec du chargement de la liste des modèles (rafraîchissez la page pour réessayer) ; vos valeurs actuelles sont conservées telles quelles.',
-  chatMemory: "Tours d'historique de discussion",
-  chatMemoryHint:
-    'Nombre de tours récents transportés par chaque requête de discussion (1 tour = 1 question + 1 réponse ; 0 = aucun historique, chaque message repart de zéro). La mémoire elle-même conserve tout — cette valeur décide seulement de ce qui entre dans le contexte : plus elle est élevée, plus le compagnon se souvient, et plus cela coûte de tokens. Valeur globale par défaut, partagée par tous les compagnons (un pet pack peut la remplacer dans son propre fichier de type).',
-  invalidChatMemory: "Vérifiez les tours d'historique : il faut un nombre ≥ 0.",
-  invalidNotePanelScale:
-    'La taille du panneau de notes doit être un nombre positif (0,8–1,5 ; les valeurs hors plage sont bornées).',
   notifyTest: 'Tester la notification',
   notifyTestOk: 'Notification de test envoyée — regardez en bas à droite de votre bureau.',
   notifyDenyUnsupported:

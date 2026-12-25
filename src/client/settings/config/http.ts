@@ -1,13 +1,11 @@
 /**
- * 设置页与宿主的 HTTP 契约：读配置、读元信息、读候选模型、写用户层（PUT）、同步（POST）与写种类层。
+ * 设置页与宿主的 HTTP 契约：读配置、读元信息、写用户层（PUT）、同步（POST）与写种类层。
  * 每个函数都是「总函数」——失败不抛给调用方，而是返回约定好的空值或判别联合，调用方只管分支与文案。
  * 写配置强制显式 `force` 布尔：严格 `=== true` 才拼 `?force=1`，绝不能让事件对象冒充真值绕过损坏预检。
  * @module dsh-pet/src/client/settings/config/http
  */
 import { ROUTE_PATH } from '../../../shared/constants.ts';
-import type { MemoryConfig } from '../../../shared/memory.ts';
-import type { FontConfig, ModelSelection, Pet, PhysicsParams, Weights } from '../../../shared/types.ts';
-import type { ModelCatalogGroup } from '../picker/index.ts';
+import type { FontConfig, Pet, PhysicsParams, Weights } from '../../../shared/types.ts';
 import type { MergedConfig } from './read.ts';
 
 /** 配置文件路径与存储位置清单；宿主按平台推导，反推不出 `profile` 时为空串。 */
@@ -15,10 +13,6 @@ export interface ConfigMeta {
   user: string;
   default: string;
   animations: string;
-  /** 待办数据文件（一份用户级数据，不分宠物）。 */
-  todos?: string;
-  /** 笔记数据文件（同样是用户级数据，与待办各存一个文件）。 */
-  notes?: string;
   /** 统一日志文件；桌面版没控制台，排障只看它。 */
   logs?: string;
   /** 插件落盘的全部位置（路径与是否已存在）。 */
@@ -40,36 +34,9 @@ export interface SaveFields {
   automationSilent: boolean;
   /** 一级右键菜单的选显与顺序；空数组 = 默认（全显示、原顺序）。 */
   menu: readonly string[];
-  /** 对话动作联动开关。 */
-  chatAnimationEnabled: boolean;
   confineToScreen: boolean;
   trayEnabled: boolean;
-  /** 手动播报开关：手动触发的碎碎念与对话回复。 */
-  voiceEnabled?: boolean;
-  /** 语音音色（`provider/音色` 限定 id）；缺省表示不提交这一项，服务端保留原值。 */
-  voiceName?: string;
-  /** 播放音量系数：0–1 的小数，1 = 最大音量，0 = 静音。 */
-  voiceVolume?: number;
-  /** 周期碎碎念要不要念出来。 */
-  voiceWhisperEnabled?: boolean;
-  /** 待办提醒要不要念出来。 */
-  voiceTodoEnabled?: boolean;
-  /** 工作状态播报要不要念出来（任务完成 / 出错 / 等确认时念一句配置台词）。 */
-  voiceNotifyEnabled?: boolean;
-  /** 语音识别实现 id；缺省表示不提交这一项，服务端保留原值。 */
-  speechProvider?: string;
-  /** 余额服务商 id：空串 = 跟随当前对话服务商，是有效值，所以必填并总是提交。 */
-  balanceProvider: string;
-  /** 长期记忆段（实现 id + PowerContext 参数）；缺省表示不提交这一项，服务端保留原值。 */
-  memory?: MemoryConfig;
-  /** 天气城市覆盖：空串 = 跟随 IP 自动定位，是有效值，所以必填而不是可选（清空必须能写回）。 */
-  environmentCity: string;
   physics: PhysicsParams;
-  whisperModel: ModelSelection;
-  chatModel: ModelSelection;
-  chatMemoryRounds: number;
-  /** 笔记面板的整体缩放倍率（1 = 标准）。 */
-  notePanelScale: number;
   font: FontConfig;
   /** 动作频率权重（main 条目）：三项合计 ≤ 100，随机动作是余量。 */
   animationWeights: Weights;
@@ -97,24 +64,9 @@ export function buildSaveBody(fields: SaveFields): Record<string, unknown> {
     nameTooltipEnabled: fields.nameTooltipEnabled,
     automationSilent: fields.automationSilent,
     menu: fields.menu,
-    chatAnimationEnabled: fields.chatAnimationEnabled,
     confineToScreen: fields.confineToScreen,
     trayEnabled: fields.trayEnabled,
-    voiceEnabled: fields.voiceEnabled,
-    voiceName: fields.voiceName,
-    voiceVolume: fields.voiceVolume,
-    voiceWhisperEnabled: fields.voiceWhisperEnabled,
-    voiceTodoEnabled: fields.voiceTodoEnabled,
-    voiceNotifyEnabled: fields.voiceNotifyEnabled,
-    speechProvider: fields.speechProvider,
-    balanceProvider: fields.balanceProvider,
-    memory: fields.memory,
-    environmentCity: fields.environmentCity,
     physics: fields.physics,
-    whisperModel: fields.whisperModel,
-    chatModel: fields.chatModel,
-    chatMemoryRounds: fields.chatMemoryRounds,
-    notePanelScale: fields.notePanelScale,
     font: fields.font,
     animationWeights: fields.animationWeights,
   };
@@ -167,23 +119,6 @@ export async function loadMeta(): Promise<ConfigMeta | null> {
     const response = await fetch(ROUTE_PATH + '/config/meta');
     if (!response.ok) return null;
     return (await response.json()) as ConfigMeta;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * 读候选模型清单。
- *
- * @returns 服务商分组；响应缺 `providers` 或请求失败时返回 `null`（选择器显示「拉取失败」）。
- */
-export async function loadModelCatalog(): Promise<ModelCatalogGroup[] | null> {
-  try {
-    const response = await fetch(ROUTE_PATH + '/models');
-    if (!response.ok) return null;
-    const body = (await response.json()) as { providers?: unknown };
-    if (!body || !Array.isArray(body.providers)) return null;
-    return body.providers as ModelCatalogGroup[];
   } catch {
     return null;
   }
