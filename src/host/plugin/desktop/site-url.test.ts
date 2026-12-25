@@ -85,4 +85,21 @@ describe('resolveDesktopSiteUrl —— 站点入口解析', () => {
     };
     assert.equal(resolveDesktopSiteUrl(ctx, ORIGIN), `${ORIGIN}/?token=test-only`);
   });
+
+  test('严格 getter 拒绝未注入的 connection：不抛错，走入口事件', () => {
+    const ctx = {
+      get: () => undefined,
+      webServer: {},
+      emit(_scope: unknown, _event: string, origin: string, entries: { url: string; open: boolean }[]) {
+        entries.push({ url: `${origin}/?token=test-only`, open: true });
+      },
+    };
+    const strict = new Proxy(ctx, {
+      get(target, key) {
+        if (key in target) return (target as Record<string | symbol, unknown>)[key];
+        throw new Error(`strict getter: ${String(key)}`);
+      },
+    });
+    assert.equal(resolveDesktopSiteUrl(strict, ORIGIN), `${ORIGIN}/?token=test-only`);
+  });
 });

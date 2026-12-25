@@ -20,12 +20,21 @@ export type CommandPetInput = {
 /** 注册桌宠查看命令；返回的清理函数由 ctx.effect 收集。 */
 export function registerPetCommand(deps: CommandPetInput): void {
   const { ctx, effectivePetList, petDisplayName } = deps;
+  // DSH 产品 bundle 可能只给本插件注入 webServer；ctx 是严格 getter，直接读未注入的
+  // commands 服务会抛错并让整个插件 apply 失败（连带撤销已注册的 HTTP 路由与桌面 Helper）。
+  let commands: unknown;
+  try {
+    commands = typeof ctx.get === 'function' ? ctx.get('commands', false) : ctx.commands;
+  } catch {
+    commands = undefined;
+  }
+  const register = (commands as { register?: unknown } | undefined)?.register;
+  if (typeof register !== 'function') return;
   ctx.effect(
     () =>
-      ctx.commands.register({
+      (register as (spec: unknown) => unknown).call(commands, {
         name: 'pet',
         description: '查看当前配置的桌宠列表',
-        input: { hint: '' },
         handler: (): { kind: 'success'; text: string } => {
           let eff: Record<string, unknown>[];
           try {

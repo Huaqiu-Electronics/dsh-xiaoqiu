@@ -19,8 +19,15 @@ const ENTRY_URL_EVENT = 'webserver/entry-url';
  * @returns 已鉴权的完整入口；没有入口提供者时原样返回 `origin`。
  */
 export function resolveDesktopSiteUrl(ctx: HostContext, origin: string): string {
-  if (typeof ctx.connection?.authenticatedUrl === 'function') {
-    return ctx.connection.authenticatedUrl(origin);
+  // 与宿主其它可选服务一致：DSH ctx 是严格 getter，读未注入的 connection 会抛错而非返回 undefined。
+  let connection: { authenticatedUrl?: (origin: string) => string } | undefined;
+  try {
+    connection = typeof ctx.get === 'function' ? ctx.get('connection', false) : ctx.connection;
+  } catch {
+    connection = undefined;
+  }
+  if (typeof connection?.authenticatedUrl === 'function') {
+    return connection.authenticatedUrl(origin);
   }
   const entries: { url: string; open: boolean }[] = [];
   ctx.emit(ctx.webServer, ENTRY_URL_EVENT, origin, entries);
