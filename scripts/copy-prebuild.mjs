@@ -41,12 +41,13 @@ function nativeSources() {
     .sort();
 }
 
-/** 所有原生源码的稳定指纹。 */
+/** 所有原生源码的稳定指纹（统一 LF，避免 Windows CRLF 检出造成误报）。 */
 function sourceFingerprint() {
   const hash = createHash('sha256');
   for (const rel of nativeSources()) {
     hash.update(rel.replaceAll('\\', '/'));
-    hash.update(readFileSync(join(nativeDir, rel)));
+    const source = readFileSync(join(nativeDir, rel), 'utf8').replace(/\r\n/g, '\n');
+    hash.update(source, 'utf8');
   }
   return hash.digest('hex');
 }
