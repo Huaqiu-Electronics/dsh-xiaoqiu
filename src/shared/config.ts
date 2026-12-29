@@ -18,6 +18,12 @@ import type {
 /** 显示开关白名单：两态就够——桌面进程跑着就显示桌面宠物，浏览器打开网页就显示网页宠物。 */
 export const PET_DISPLAYS: PetDisplay[] = ['both', 'none'];
 
+/** 默认宠物（小秋）的 id：内置条目自带，设置页不允许删除。 */
+export const DEFAULT_PET_ID = 'main';
+
+/** 默认位置：右下角，距右边 24px、贴底。 */
+export const DEFAULT_POSITION = { corner: 'bottom-right' as const, marginX: 24, marginY: 0 };
+
 /** 老配置（web / desktop / 缺失）一律当作显示：这两个值只表达"只在一端出现"，
  *  在自动检测的模型下等价于显示；只有显式写 none 才是隐藏。 */
 export const normalizeDisplay = (value: unknown): PetDisplay => (value === 'none' ? 'none' : 'both');

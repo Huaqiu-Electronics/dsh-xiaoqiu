@@ -16,6 +16,11 @@ export const SIZE_PERCENT_MIN = 1;
 /** 默认值：人物占屏宽的 20%——小屏不糊脸，宽屏下实际仍被 `size` 这个画框上限夹住。 */
 export const SIZE_PERCENT_DEFAULT = 20;
 
+/** 设置页大小滑杆的范围与步长（画框宽度 px）。 */
+export const SIZE_MIN = 160;
+export const SIZE_MAX = 800;
+export const SIZE_STEP = 10;
+
 /**
  * 百分比是否可用：必须是有限数字，且不小于下限。
  *

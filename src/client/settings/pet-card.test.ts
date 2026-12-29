@@ -3,10 +3,11 @@
  *
  * 三条契约：
  *   1. 选中宠物为空时只显示「暂无宠物」提示，不渲染半张表单；
- *   2. 每个控件都改自己那个字段：名字 / 大小走顶层，角落 / 偏移走 position 子补丁（错位会静默写坏配置）；
+ *   2. 每个控件都改自己那个字段：显示状态条 / 名字 / 大小滑杆走顶层（位置不再在设置页出现）；
  *   3. 表单忙时全部控件禁用，保存结果就近显示在卡片右上角。
+ * 设置页已精简：屏幕宽度上限、工作状态联动、宠物固定不再出现在卡片上。
  *
- * 用假的 `h` 记录节点树（不引 jsdom）；两个下拉是自绘组件，节点上直接存 `value` 与 `onChange(id)`。
+ * 用假的 `h` 记录节点树（不引 jsdom）；显示状态条是卡片顶部的分段按钮，不依赖自绘下拉。
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,6 +16,7 @@ import type { jsx } from 'react/jsx-runtime';
 import { makePetCard } from './pet-card.ts';
 import type { PetPatch } from './pet-card-parts.ts';
 import { PET_DISPLAYS } from '../../shared/config.ts';
+import { SIZE_MAX, SIZE_MIN, SIZE_STEP } from '../../shared/pet-size.ts';
 import { ROUTE_PATH } from '../../shared/constants.ts';
 import type { Pet } from '../../shared/types.ts';
 
@@ -63,113 +65,122 @@ function control(tree: unknown, tag: string, match: (props: Record<string, unkno
   return found;
 }
 
-/** 按当前值找下拉：下拉节点带 `options` 数组，值直接挂在 props 上。 */
-function picker(tree: unknown, value: string): Node {
-  const found = flatten(tree).find((node) => node.props.value === value && Array.isArray(node.props.options));
-  assert.ok(found, `没找到当前值为 ${value} 的下拉`);
+/** 显示状态条里的「显示 / 隐藏」两个大按钮。 */
+function visibilityButtons(tree: unknown): Node[] {
+  return flatten(tree).filter((node) => node.tag === 'button'
+    && String(node.props.className).includes('dsh-pet-cfg__visBtn'));
+}
+
+/** 找显示状态条本身，断言当前状态样式。 */
+function visibilityBar(tree: unknown): Node {
+  const found = flatten(tree).find((node) => String(node.props.className).includes('dsh-pet-cfg__visibility'));
+  assert.ok(found, '应当渲染醒目的显示状态条');
   return found;
 }
 
 const render = (onChange: (patch: PetPatch) => void, extra: Record<string, unknown> = {}) =>
-  PetCard({ pet, busy: false, msg: { kind: '', text: '' }, onChange, ...extra } as never);
+  PetCard({ pet, busy: false, onChange, ...extra } as never);
 
 describe('PetCard —— 宠物配置卡', () => {
+  test('不传 onRemove（默认小秋）→ 不渲染删除按钮', () => {
+    const tree = render(() => {});
+    assert.equal(
+      flatten(tree).some((node) => node.tag === 'button' && String(node.props.className).includes('is-danger')),
+      false,
+      '默认宠物不能删除，删除按钮不应出现',
+    );
+  });
+
+  test('改动自动保存：卡片上不再渲染保存按钮', () => {
+    const tree = render(() => {});
+    assert.equal(
+      flatten(tree).some((node) => node.tag === 'button' && String(node.props.className).includes('is-primary')),
+      false,
+      '不应出现手动保存按钮',
+    );
+  });
+
   test('没有选中宠物：只给「暂无宠物」提示', () => {
     const tree = PetCard({
       pet: null,
       busy: false,
-      msg: { kind: '', text: '' },
       onChange: () => {},
-      onSave: () => {},
       onRemove: () => {},
     } as never);
     assert.equal(flatten(tree).length, 1);
     assert.equal(flatten(tree)[0].props.children, 'emptyPets');
   });
 
-  test('名字与大小走顶层字段', () => {
+  test('名字与大小走顶层字段；大小是有上下限的滑杆', () => {
     const patches: PetPatch[] = [];
     const tree = render((patch) => patches.push(patch));
     const name = control(tree, 'input', (props) => props.value === '小桌宠');
     (name.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: '新名字' } });
-    // 数字框非受控：失焦才提交，删空时不会被写回。
-    const size = control(tree, 'input', (props) => props.defaultValue === '260');
-    (size.props.onBlur as (e: { target: { value: string } }) => void)({ target: { value: '300' } });
+    const size = control(tree, 'input', (props) => props.type === 'range');
+    assert.equal(size.props.min, String(SIZE_MIN));
+    assert.equal(size.props.max, String(SIZE_MAX));
+    assert.equal(size.props.step, String(SIZE_STEP));
+    assert.equal(size.props.value, '260');
+    (size.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: '300' } });
     assert.deepEqual(patches, [{ name: '新名字' }, { size: 300 }]);
   });
 
-  test('百分比输入：空框失焦不回写，有新值才提交', () => {
+  test('显示 / 隐藏：卡片顶部状态条给两个大按钮，点击改的是顶层 display', () => {
     const patches: PetPatch[] = [];
     const tree = render((patch) => patches.push(patch));
-    const percent = control(tree, 'input', (props) => props.min === '1' && props.step === '1');
-    assert.equal(percent.props.defaultValue, '20', '没配时按默认 20 显示');
-    const fire = percent.props.onBlur as (e: { target: { value: string } }) => void;
-    fire({ target: { value: '  ' } });
-    assert.deepEqual(patches, [], '空框失焦 = 放弃这次编辑');
-    fire({ target: { value: '30' } });
-    assert.deepEqual(patches, [{ sizePercent: 30 }]);
-  });
-
-  test('显示开关下拉：改的是顶层 display', () => {
-    const patches: PetPatch[] = [];
-    const tree = render((patch) => patches.push(patch));
-    const display = picker(tree, 'both');
+    assert.ok(String(visibilityBar(tree).props.className).includes('is-shown'));
+    const buttons = visibilityButtons(tree);
     assert.deepEqual(
-      (display.props.options as { id: string }[]).map((option) => option.id),
-      [...PET_DISPLAYS],
-      '选项来自 PET_DISPLAYS，文案由 t 提供',
+      buttons.map((button) => button.props.children),
+      PET_DISPLAYS.map((d) => 'display.' + d),
+      '按钮按 PET_DISPLAYS 顺序给「显示 / 隐藏」，文案由 t 提供',
     );
-    (display.props.onChange as (id: string) => void)('none');
-    assert.deepEqual(patches, [{ display: 'none' }]);
+    assert.equal(buttons[0].props['aria-pressed'], true);
+    assert.equal(buttons[1].props['aria-pressed'], false);
+    (buttons[1].props.onClick as () => void)();
+    assert.deepEqual(patches, [{ display: 'none' }], '点「隐藏」回传 display: none');
+
+    const hidden = render((patch) => patches.push(patch), { pet: { ...pet, display: 'none' } });
+    assert.ok(String(visibilityBar(hidden).props.className).includes('is-hidden'));
+    const hiddenButtons = visibilityButtons(hidden);
+    assert.equal(hiddenButtons[0].props['aria-pressed'], false);
+    assert.equal(hiddenButtons[1].props['aria-pressed'], true);
+    (hiddenButtons[0].props.onClick as () => void)();
+    assert.deepEqual(patches[1], { display: 'both' }, '点「显示」回传 display: both');
   });
 
-  test('角落与两个偏移走 position 子补丁', () => {
-    const patches: PetPatch[] = [];
-    const tree = render((patch) => patches.push(patch));
-    const corner = picker(tree, 'bottom-left');
-    (corner.props.onChange as (id: string) => void)('top-right');
-    const marginX = control(tree, 'input', (props) => props.defaultValue === '40');
-    (marginX.props.onBlur as (e: { target: { value: string } }) => void)({ target: { value: '12' } });
-    const marginY = control(tree, 'input', (props) => props.defaultValue === '60');
-    (marginY.props.onBlur as (e: { target: { value: string } }) => void)({ target: { value: '34' } });
-    assert.deepEqual(patches, [
-      { position: { corner: 'top-right' } },
-      { position: { marginX: 12 } },
-      { position: { marginY: 34 } },
-    ]);
+  test('位置项不出现在卡片上：默认右下角 + 拖拽记录', () => {
+    const tree = render(() => {});
+    assert.equal(
+      flatten(tree).filter((node) => node.props.className === undefined ? false : String(node.props.className).includes('dsh-pet-cfg__grid3')).length,
+      0,
+      '角落 / 偏移三格不再渲染',
+    );
+    assert.equal(
+      flatten(tree).some((node) => Array.isArray(node.props.options)
+        && (node.props.options as { id: string }[]).some((option) => option.id === 'bottom-left')),
+      false,
+      '不该再出现角落下拉',
+    );
   });
 
-  test('两个功能开关各自回传自己的键', () => {
-    const patches: PetPatch[] = [];
-    const tree = render((patch) => patches.push(patch));
-    const checkboxes = flatten(tree).filter((node) => node.tag === 'input' && node.props.type === 'checkbox');
-    assert.equal(checkboxes.length, 2);
-    for (const box of checkboxes) {
-      (box.props.onChange as (e: { target: { checked: boolean } }) => void)({ target: { checked: true } });
-    }
-    assert.deepEqual(patches, [{ workStatusEnabled: true }, { fixedEnabled: true }]);
-  });
-
-  test('忙时全部控件禁用；保存结果就近显示', () => {
+  test('忙时全部控件禁用', () => {
     const tree = PetCard({
       pet,
       busy: true,
-      msg: { kind: 'err', text: '保存失败' },
       onChange: () => {},
-      onSave: () => {},
       onRemove: () => {},
     } as never);
     const controls = flatten(tree).filter((node) => node.tag === 'input');
     assert.ok(controls.length > 0);
     for (const node of controls) assert.equal(node.props.disabled, true, `${node.tag} 应被禁用`);
-    const pickers = flatten(tree).filter((node) => Array.isArray(node.props.options));
-    assert.equal(pickers.length, 2, '显示开关与角落两个下拉都要渲染');
-    for (const node of pickers) assert.equal(node.props.disabled, true, '下拉应被禁用');
-    assert.ok(
-      flatten(tree).some(
-        (node) => node.props.children === '保存失败' && String(node.props.className).includes('is-err'),
-      ),
-      '错误反馈要带 is-err（红字）',
+    const buttons = visibilityButtons(tree);
+    assert.equal(buttons.length, 2, '显示 / 隐藏两个按钮都在');
+    for (const node of buttons) assert.equal(node.props.disabled, true, '显示状态条按钮应被禁用');
+    assert.equal(
+      flatten(tree).find((node) => node.tag === 'button' && String(node.props.className).includes('is-danger'))?.props.disabled,
+      true,
+      '删除按钮应被禁用',
     );
   });
 });

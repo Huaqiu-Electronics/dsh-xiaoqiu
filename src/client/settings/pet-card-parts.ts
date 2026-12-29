@@ -1,17 +1,16 @@
 /**
- * 宠物卡的子部件：头像格，以及「身份」与「位置」两组字段。
+ * 宠物卡的子部件：头像格与「身份」字段组（名字 / 大小滑杆 / 显示开关）。
  *
  * 从 pet-card 拆出来的唯一原因是那张卡超长；这些部件只被它使用，不与别处共享。
  * 字段补丁的形状定义在这里——补丁就是这些控件产生的。
  * @module dsh-pet/src/client/settings/pet-card-parts
  */
 import type { ChangeEvent } from 'react';
-import type { Corner, Pet, PetDisplay } from '../../shared/types.ts';
+import type { Pet } from '../../shared/types.ts';
 import { PET_DISPLAYS } from '../../shared/config.ts';
-import { SIZE_PERCENT_DEFAULT, SIZE_PERCENT_MIN } from '../../shared/pet-size.ts';
 import type { SettingsRuntime } from './runtime.ts';
-import { INPUT_CLASS, makeUiKit, numberInputProps } from './ui.ts';
-import { makeSelect } from './panel/select.ts';
+import { INPUT_CLASS, makeUiKit } from './ui.ts';
+import { SIZE_MAX, SIZE_MIN, SIZE_STEP } from '../../shared/pet-size.ts';
 
 /** 宠物字段补丁：`position` 只带要改的子字段，其余字段走顶层。 */
 export type PetPatch = Partial<Omit<Pet, 'position'>> & { position?: Partial<Pet['position']> };
@@ -37,9 +36,6 @@ export interface PetAvatarCellProps {
   /** 选中新头像；`undefined` = 内置条目，只显示图、不可点。 */
   readonly onAvatar: ((file: File) => void) | undefined;
 }
-
-/** 四个角落的固定顺序；文案走 `corner.<corner>`。 */
-const CORNERS: Corner[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 
 /**
  * 造头像格：可换时整块就是按钮（悬浮出遮罩、点它开文件框），内置条目只有图。
@@ -92,7 +88,66 @@ export function makePetAvatarCell(rt: Pick<SettingsRuntime, 'h' | 't'>) {
 }
 
 /**
- * 造「名字 / 大小 / 屏幕宽度上限 / 显示开关」四格（2×2）。
+ * 造宠物卡顶部醒目的「显示 / 隐藏」状态条：状态灯 + 当前状态 + 两个大按钮。
+ * 显示与隐藏是高频操作，不再塞进普通下拉里；切换只改顶层 `display`（both / none）。
+ *
+ * @param rt - 注入的 react 能力与翻译。
+ * @returns 显示状态条组件。
+ */
+export function makePetVisibilityBar(rt: SettingsRuntime) {
+  const { h, t } = rt;
+  const { q } = makeUiKit({ h, t });
+
+  return function PetVisibilityBar(props: PetFieldsProps) {
+    const shown = props.pet.display !== 'none';
+    return h('div', {
+      className: 'dsh-pet-cfg__visibility' + (shown ? ' is-shown' : ' is-hidden'),
+      children: [
+        h('div', {
+          key: 'info',
+          className: 'dsh-pet-cfg__visInfo',
+          children: [
+            h('span', { key: 'dot', className: 'dsh-pet-cfg__visDot', 'aria-hidden': 'true' }),
+            h('div', {
+              key: 'text',
+              className: 'dsh-pet-cfg__visText',
+              children: [
+                h('strong', { key: 'title', children: t('displayLabel') }),
+                h('span', { key: 'state', children: t(shown ? 'visibilityOn' : 'visibilityOff') }),
+              ],
+            }),
+            q(t('displayHint')),
+          ],
+        }),
+        h('div', {
+          key: 'seg',
+          className: 'dsh-pet-cfg__visSeg',
+          role: 'group',
+          'aria-label': t('displayLabel'),
+          children: PET_DISPLAYS.map((d) => {
+            const visible = d === 'both';
+            const active = visible === shown;
+            return h('button', {
+              key: d,
+              type: 'button',
+              className: 'dsh-pet-cfg__visBtn'
+                + (active ? (visible ? ' is-on' : ' is-off') : ''),
+              disabled: props.busy,
+              'aria-pressed': active,
+              onClick: () => {
+                if (!active) props.onChange({ display: d });
+              },
+              children: t('display.' + d),
+            });
+          }),
+        }),
+      ],
+    });
+  };
+}
+
+/**
+ * 造「名字 / 大小」两格；显示开关独立成上方状态条。
  *
  * @param rt - 注入的 react 能力与翻译。
  * @returns 身份字段组件。
@@ -100,17 +155,22 @@ export function makePetAvatarCell(rt: Pick<SettingsRuntime, 'h' | 't'>) {
 export function makePetIdentityFields(rt: SettingsRuntime) {
   const { h, t } = rt;
   const { field } = makeUiKit({ h, t });
-  const Select = makeSelect(rt);
 
-  /** 宠物数值输入（大小）；宽度交给栅格。 */
-  const sizeInput = (value: number, disabled: boolean, setter: (v: number) => void) =>
-    h('input', numberInputProps(value, setter, { step: '10', min: '120', disabled }));
+  /** 大小滑杆：限制在 SIZE_MIN..SIZE_MAX，步长 SIZE_STEP，当前值直接显示在字段名后。 */
+  const sizeSlider = (value: number, disabled: boolean, setter: (v: number) => void) =>
+    h('input', {
+      type: 'range',
+      className: 'dsh-pet-cfg__range',
+      min: String(SIZE_MIN),
+      max: String(SIZE_MAX),
+      step: String(SIZE_STEP),
+      value: String(value),
+      disabled,
+      'aria-label': t('sizeLabel'),
+      onChange: (e: ChangeEvent<HTMLInputElement>) => setter(Number(e.target.value)),
+    });
 
-  /** 百分比输入：默认 20；不设上限（超过 100 只在 size 也够大时才生效）。 */
-  const percentInput = (value: number, disabled: boolean, setter: (v: number) => void) =>
-    h('input', numberInputProps(value, setter, { min: String(SIZE_PERCENT_MIN), step: '1', disabled }));
-
-  /** 四格各自成函数：都只读 props，拼在一起才是组件。 */
+  /** 三格各自成函数：都只读 props，拼在一起才是组件。 */
   const cells = (props: PetFieldsProps) => {
     const { pet, busy, onChange } = props;
     return [
@@ -127,76 +187,14 @@ export function makePetIdentityFields(rt: SettingsRuntime) {
         t('nameHint'),
       ),
       field(
-        t('sizeLabel'),
-        sizeInput(pet.size, busy, (v) => onChange({ size: v })),
+        t('sizeLabel') + '  ' + pet.size + 'px',
+        sizeSlider(pet.size, busy, (v) => onChange({ size: v })),
         t('sizeHint'),
-      ),
-      field(
-        t('sizePercentLabel'),
-        percentInput(pet.sizePercent ?? SIZE_PERCENT_DEFAULT, busy, (v) => onChange({ sizePercent: v })),
-        t('sizePercentHint'),
-      ),
-      field(
-        t('displayLabel'),
-        h(Select, {
-          label: t('displayLabel'),
-          value: pet.display,
-          options: PET_DISPLAYS.map((d) => ({ id: d, label: t('display.' + d) })),
-          disabled: busy,
-          onChange: (id: string) => onChange({ display: id as PetDisplay }),
-        }),
-        t('displayHint'),
       ),
     ];
   };
 
   return function PetIdentityFields(props: PetFieldsProps) {
     return h('div', { className: 'dsh-pet-cfg__grid2', children: cells(props) });
-  };
-}
-
-/**
- * 造「角落 / 水平偏移 / 垂直偏移」三格。
- *
- * @param rt - 注入的 react 能力与翻译。
- * @returns 位置字段组件。
- */
-export function makePetPositionFields(rt: SettingsRuntime) {
-  const { h, t } = rt;
-  const { field } = makeUiKit({ h, t });
-  const Select = makeSelect(rt);
-
-  /** 偏移量输入：步长 1，不设上下限（可为任意数字）。 */
-  const marginInput = (value: number, disabled: boolean, setter: (v: number) => void) =>
-    h('input', numberInputProps(value, setter, { step: '1', min: '', disabled }));
-
-  return function PetPositionFields(props: PetFieldsProps) {
-    const { pet, busy, onChange } = props;
-    return h('div', {
-      className: 'dsh-pet-cfg__grid3',
-      children: [
-        field(
-          t('cornerLabel'),
-          h(Select, {
-            label: t('cornerLabel'),
-            value: pet.position.corner,
-            options: CORNERS.map((c) => ({ id: c, label: t('corner.' + c) })),
-            disabled: busy,
-            onChange: (id: string) => onChange({ position: { corner: id as Corner } }),
-          }),
-          t('cornerHint'),
-        ),
-        field(
-          t('marginX'),
-          marginInput(pet.position.marginX, busy, (v) => onChange({ position: { marginX: v } })),
-          t('marginXHint'),
-        ),
-        field(
-          t('marginY'),
-          marginInput(pet.position.marginY, busy, (v) => onChange({ position: { marginY: v } })),
-          t('marginYHint'),
-        ),
-      ],
-    });
   };
 }

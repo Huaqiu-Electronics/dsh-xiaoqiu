@@ -5,21 +5,21 @@ import type { Key } from './zh.ts';
 
 export const en: Record<Key, string> = {
   nav: 'Pet Config',
-  intro: 'Manage multiple pets: each pet has its own size and position (applies instantly after saving).',
+  intro: 'Manage multiple pets: each pet has its own size and position (changes auto-save and apply instantly).',
   // 卡片标题与卡片级说明；说明统一进问号气泡。
   petCardTitle: 'Pet',
   avatarLabel: 'Avatar',
   avatarHint:
-    'The small image shown next to this pet’s messages in the chat panel. Without an upload it falls back to the plugin logo; an upload takes effect immediately and replaces the previous one — no need to click Save.',
+    'The small image shown next to this pet’s messages in the chat panel. Without an upload it falls back to the plugin logo; an upload takes effect immediately and replaces the previous one.',
   avatarUpload: 'Upload avatar',
   avatarChange: 'Change',
   avatarUploading: 'Uploading…',
   avatarUploaded: 'Avatar updated',
   petCardHint:
-    'Per-pet settings: name / size / display / corner / offsets / the two feature switches. Click "Save" at the bottom to apply instantly.',
+    'Per-pet settings: show or hide / name / size. Changes auto-save and apply instantly.',
   globalTitle: 'Global switches',
   globalHint:
-    'Shared by every pet (a pet pack may override them in its own kind file). These switches only change local state and are written to the user config on "Save" (never written immediately); system notifications re-read right after saving, no page refresh needed.',
+    'Shared by every pet (a pet pack may override them in its own kind file). These switches auto-save on change; system notifications re-read right after saving, no page refresh needed.',
   cornerHint: 'Which screen corner the pet sticks to (per-monitor work area in desktop mode).',
   marginXHint: 'Horizontal distance from the chosen corner (px); any number.',
   marginYHint: 'Vertical distance from the chosen corner (px); any number.',
@@ -41,7 +41,7 @@ export const en: Record<Key, string> = {
   atLeastOne: 'Keep at least one pet.',
   emptyPets: 'No pets yet — click "Add pet" to create one.',
   sizeLabel: 'Size (width px)',
-  sizeHint: 'Height is automatic = width × 9/16.',
+  sizeHint: 'Drag the slider (160–800px); height is automatic = width × 9/16.',
   sizePercentLabel: 'Max screen width (%)',
   sizePercentHint:
     'How much of the screen width the pet may take: 100 = never wider than one screen (identical to px on wide windows); try 30–40 to make it clearly smaller on a phone without changing the desktop. Computed once on page load; refresh after resizing.',
@@ -58,6 +58,8 @@ export const en: Record<Key, string> = {
   displayHint: 'On = shown in the browser and on the desktop; off = hidden everywhere. No side to pick: the desktop shows the desktop pet, the browser shows the web pet.',
   'display.both': 'Shown',
   'display.none': 'Hidden',
+  visibilityOn: 'Pet is currently shown',
+  visibilityOff: 'Pet is currently hidden',
   cornerLabel: 'Position',
   'corner.top-left': 'Top-left',
   'corner.top-right': 'Top-right',
@@ -68,6 +70,8 @@ export const en: Record<Key, string> = {
   save: 'Save',
   saveHotkey: 'Ctrl+S / Cmd+S',
   sync: 'Sync',
+  resetPosition: 'Reset position',
+  resetPositionHint: 'Return the pet to the default bottom-right corner and clear dragged positions',
   confirmSync:
     'Sync? This overwrites the user config with the bundled default config (all fields + comments); current customizations are lost.',
   corruptTitle: 'User config is corrupted — not saved',
@@ -85,7 +89,7 @@ export const en: Record<Key, string> = {
   logFile: 'Log file (for troubleshooting; safe to clear)',
   logFileNote:
     'The DSH desktop app has no console, so every runtime log of the plugin (startup, desktop pet crashes/restarts, errors and warnings) goes into this single file — attach it when reporting a problem. It is capped at 1 MB; once full, only the latest 512 KB is kept.',
-  saved: 'Saved — the pets updated instantly.',
+  saved: 'Auto-saved — the pets updated instantly.',
   loadError: 'Failed to load config',
   saveError:
     'Failed to save config. Check the server connection, configuration directory write permissions and server log.',
@@ -117,7 +121,7 @@ export const en: Record<Key, string> = {
     'Runs started by scheduled tasks stay fully silent: no work status, no speech, no system notifications. Messages you send yourself are unaffected. Off by default.',
   clickSoundToggle: 'Click sound',
   clickSoundToggleHint:
-    'Plays the built-in click sound (assets/sound/click-duck.wav, volume 0.5) when a pet is clicked; repeated clicks within 100ms play only once, so multiple pets never stack up. Turn it off for silence. Written to the user config together with Save.',
+    'Plays the built-in click sound (assets/sound/click-duck.wav, volume 0.5) when a pet is clicked; repeated clicks within 100ms play only once, so multiple pets never stack up. Turn it off for silence. Changes auto-save.',
   confineToggle: 'Lock to the current screen',
   confineToggleHint:
     'Multi-monitor: when on, the pet stays inside the screen it is currently on — a thrown pet bounces only inside the screen it was released on (screen seams act as walls, so it never flies to the neighbouring monitor), and autonomous wandering only walks within the screen it is currently on (a step that would cross the seam is simply cancelled). Turn this off to let it cross screens as usual. Desktop only — the browser overlay always stays inside the viewport anyway.',
@@ -178,7 +182,7 @@ export const en: Record<Key, string> = {
   invalidPhysics: 'Check the physics values: gravity / ground friction ≥ 0, bounciness 0–1, throw power > 0.',
   fontTitle: 'Appearance & font',
   fontHint:
-    'The family applies to every place that currently uses the candy font: pet bubble, hover tooltip, chat popup, score popup. The size applies only to the pet bubble and the hover tooltip (chat and score popups keep their own size). Global default, shared by every pet (a pet pack may override it in its own kind file); written to the user config on "Save" — instant in the browser, and on the desktop it applies once Save reloads the pet windows.',
+    'The family applies to every place that currently uses the candy font: pet bubble, hover tooltip, chat popup, score popup. The size applies only to the pet bubble and the hover tooltip (chat and score popups keep their own size). Global default, shared by every pet (a pet pack may override it in its own kind file); changes auto-save and apply instantly.',
   fontFamilyLabel: 'Font',
   fontFamilyHint:
     '"Candy (bundled)" ships with the plugin; the others are system fonts. If a font is missing on this machine, it falls back to the next one in the stack (never blank, never an error).',

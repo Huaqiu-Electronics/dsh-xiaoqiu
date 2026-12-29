@@ -19,8 +19,8 @@
 
 ## 形象资源
 
-- `assets/logo.png`：插件图标与设置页头像，使用小秋的形象图。
-- `assets/main-character.png`：`/character` 路由的角色参考图，取图集里的正面待机帧。
+- `assets/logo.png`：托盘与窗口图标，取小秋头部特写（56×56，缩到任务栏仍可辨认）。
+- `assets/main-character.png`：小秋全身立绘，同时用作默认头像（`/logo`）、对话头像、通知图标与 `/character` 角色参考图。
 - `assets/sprite/xiaoqiu.png`：静态形象的图集（12 列 × 15 行，每帧 160×160）。`assets/config.jsonc` 的条目级 `sprite` 段一开，宠物就按这张图逐帧渲染，不再请求任何 webm——形象不依赖动作动画素材。浏览器 overlay 与桌面透明窗共用同一份规格与行语义（`src/shared/sprite.ts`），两端各有一个薄驱动：`src/client/pet/animation/sprite.ts`（web）与 `runtime/electron-helper/sprite/atlas.js`（桌面）。图集没覆盖的姿势回落到待机行。
 - 包内不再自带动作视频素材；确实需要视频链的条目（不写 `sprite`）由用户把 webm 放进 `<DSH_HOME>/dsh-pet/main-animation/webm/` 或 `pet/<素材根>-animation/`。
 

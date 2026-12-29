@@ -52,10 +52,35 @@ const SETTINGS_CSS = [
   '.dsh-pet-cfg__grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 16px;align-items:end}',
   '.dsh-pet-cfg__grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;align-items:end}',
 
-  '@container (max-width:600px){.dsh-pet-cfg__grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}',
-  '@container (max-width:400px){.dsh-pet-cfg__grid2,.dsh-pet-cfg__grid3,.dsh-pet-cfg__grid4{grid-template-columns:minmax(0,1fr)}}',
+  // 显示 / 隐藏状态条：状态色边框 + 底色 + 状态灯 + 分段大按钮，明显区别于普通表单项。
+  '.dsh-pet-cfg__visibility{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}',
+  '.dsh-pet-cfg__visibility.is-shown{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 45%,var(--dsw-alias-border-l2));background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 8%,var(--dsw-alias-bg-layer-1))}',
+  '.dsh-pet-cfg__visibility.is-hidden{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 45%,var(--dsw-alias-border-l2));background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,var(--dsw-alias-bg-layer-1))}',
+  '.dsh-pet-cfg__visInfo{display:flex;align-items:center;gap:8px;min-width:0}',
+  '.dsh-pet-cfg__visDot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--dsw-alias-label-tertiary);box-shadow:0 0 0 3px color-mix(in srgb,currentColor 18%,transparent)}',
+  '.dsh-pet-cfg__visibility.is-shown .dsh-pet-cfg__visDot{background:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}',
+  '.dsh-pet-cfg__visibility.is-hidden .dsh-pet-cfg__visDot{background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}',
+  '.dsh-pet-cfg__visText{display:flex;flex-direction:column;gap:1px;min-width:0}',
+  '.dsh-pet-cfg__visText strong{font-size:14px;font-weight:600;line-height:20px;color:var(--dsw-alias-label-primary)}',
+  '.dsh-pet-cfg__visText span{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
+  '.dsh-pet-cfg__visSeg{display:flex;flex:none;gap:4px;padding:3px;border:1px solid var(--dsw-alias-border-l2);border-radius:9px;background:var(--dsw-alias-bg-base)}',
+  '.dsh-pet-cfg__visBtn{min-width:72px;padding:5px 14px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:500;line-height:20px;cursor:pointer;white-space:nowrap}',
+  '.dsh-pet-cfg__visBtn:hover:not(:disabled):not(.is-on):not(.is-off){background:var(--dsw-alias-interactive-bg-hover)}',
+  '.dsh-pet-cfg__visBtn:disabled{opacity:.5;cursor:default}',
+  '.dsh-pet-cfg__visBtn.is-on{border-color:var(--dsw-alias-button-info-fill);background:var(--dsw-alias-button-info-fill);color:#fff}',
+  '.dsh-pet-cfg__visBtn.is-off{border-color:var(--dsw-alias-state-error-primary);background:var(--dsw-alias-state-error-primary);color:#fff}',
+  '.dsh-pet-cfg__visBtn.is-on:hover:not(:disabled),.dsh-pet-cfg__visBtn.is-off:hover:not(:disabled){filter:brightness(.92)}',
+  '@container (max-width:480px){.dsh-pet-cfg__visibility{flex-wrap:wrap}.dsh-pet-cfg__visSeg{width:100%}.dsh-pet-cfg__visBtn{flex:1}}',
+
+  // 字体卡三项同行：字体占较宽一列、字号较窄，勾选框按内容宽度贴底对齐输入框。
+  '.dsh-pet-cfg__fontRow{display:grid;grid-template-columns:minmax(0,2fr) minmax(100px,1fr) auto;gap:10px 16px;align-items:end}',
+  '.dsh-pet-cfg__fontRow>.dsh-pet-cfg__toggle{padding-bottom:5px;white-space:nowrap}',
+  '@container (max-width:600px){.dsh-pet-cfg__grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.dsh-pet-cfg__fontRow{grid-template-columns:repeat(2,minmax(0,1fr))}.dsh-pet-cfg__fontRow>.dsh-pet-cfg__toggle{grid-column:1/-1;padding-bottom:0}}',
+  '@container (max-width:400px){.dsh-pet-cfg__grid2,.dsh-pet-cfg__grid3,.dsh-pet-cfg__grid4{grid-template-columns:minmax(0,1fr)}.dsh-pet-cfg__fontRow{grid-template-columns:minmax(0,1fr)}}',
 
   '.dsh-pet-cfg__field{display:flex;flex-direction:column;gap:4px;min-width:0}',
+  '.dsh-pet-cfg__range{width:100%;margin:4px 0;accent-color:var(--dsw-alias-state-business-primary);cursor:pointer}',
+  '.dsh-pet-cfg__range:disabled{cursor:default}',
   '.dsh-pet-cfg__flabel{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dsw-alias-label-secondary)}',
 
   // 顶部一行：头像作左列，右侧是 2×2 的输入网格；窄容器降成单列，头像回到输入之上。

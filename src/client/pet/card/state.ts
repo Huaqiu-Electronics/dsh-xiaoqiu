@@ -98,6 +98,8 @@ export interface CardStateInit {
   corner: Corner;
   /** 角落边距（px）。 */
   margin: { x: number; y: number };
+  /** 上次拖拽的归一化中心；没有记录时按角落默认位置。 */
+  customPos?: Center | null;
 }
 
 /**
@@ -116,7 +118,7 @@ export function createCardState(rt: CardStateRuntime) {
     const [cuePlayback, setCuePlayback] = useState<string | null>(null);
     const [facing, setFacing] = useState<PetFacing>('left');
     const [tipOn, setTipOn] = useState(false);
-    const [customPos, setCustomPos] = useState<Center | null>(null);
+    const [customPos, setCustomPos] = useState<Center | null>(init.customPos ?? null);
     const [size, setSize] = useState(init.size);
     const [corner, setCorner] = useState<Corner>(init.corner);
     const [margin, setMargin] = useState(init.margin);

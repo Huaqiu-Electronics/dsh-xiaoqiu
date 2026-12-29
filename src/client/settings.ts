@@ -14,24 +14,22 @@ import { requestNotificationPermission } from './notify.ts';
 import { injectSettingsCss } from './settings/css.ts';
 import { type Feedback, makeActions } from './settings/actions.ts';
 import { petBridge } from './settings/bridge.ts';
-import { type MergedConfig, readConfigEntries, readMainConfig, type SaveFields } from './settings/config/index.ts';
+import { isDefaultPet } from './settings/use-pet-list.ts';
+import { clearCustomPos } from './pet/position-store.ts';
+import { DEFAULT_POSITION } from '../shared/config.ts';
+import { type MergedConfig, readConfigEntries, readMainConfig, resetPetPosition, type SaveFields } from './settings/config/index.ts';
+import type { SaveOptions } from './settings/config/write-flow.ts';
+import type { PetPatch } from './settings/pet-card-parts.ts';
 import { type DialogState, makeDialog } from './settings/dialog.ts';
 import { makeFontCard } from './settings/font-card.ts';
 import { makeGlobalCard, type GlobalFlagKey, type GlobalFlags } from './settings/global-card.ts';
-import { makeMenuCard } from './settings/menu-card.ts';
 import { makeLoadStatus } from './settings/load-status.ts';
-import { makeMobileCard } from './settings/mobile-card.ts';
-import { makeMotionCard } from './settings/motion-card.ts';
-import { runNotificationTest } from './settings/notify-test.ts';
 import { makeKindTabs } from './settings/kind-tabs.ts';
-import { makePathsCards } from './settings/paths-cards.ts';
 import { makePetCard } from './settings/pet-card.ts';
 import { uploadPetAvatar } from './settings/avatar-upload.ts';
 import { makePetTabs } from './settings/pet-tabs.ts';
 import { createWriteFlow } from './settings/config/index.ts';
 import { createDefaults } from './settings/defaults.ts';
-import { makePhysicsCard } from './settings/physics-card.ts';
-import { makeShortcutsCard } from './settings/shortcuts-card.ts';
 import { attachTipLayer } from './settings/tip-layer.ts';
 import type { SettingsRuntime } from './settings/runtime.ts';
 import { useConfigLoad } from './settings/config/index.ts';
@@ -39,6 +37,9 @@ import { usePetList } from './settings/use-pet-list.ts';
 import { useRemoteData } from './settings/use-remote-data.ts';
 import { makeUiKit } from './settings/ui.ts';
 import { DEFAULT_WEIGHTS } from '../shared/weights.ts';
+
+// 自动保存防抖：滑杆连续拖动或快速切换只落盘一次，松手后再写。
+const AUTO_SAVE_DELAY = 350;
 
 // 字典与桥的真源都在 settings/ 里：宿主的 locale 注册、容器与测试夹具都经这里取，不各自深路径引用。
 export { dicts, NS } from './settings/locales/index.ts';
@@ -65,14 +66,8 @@ export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ c
   const KindTabs = makeKindTabs({ h, t });
   const PetCard = makePetCard(rt);
   const GlobalCard = makeGlobalCard(rt);
-  const MenuCard = makeMenuCard(rt);
   const FontCard = makeFontCard(rt);
-  const PhysicsCard = makePhysicsCard(rt);
-  const MotionCard = makeMotionCard(rt);
-  const ShortcutsCard = makeShortcutsCard(rt);
-  const MobileCard = makeMobileCard(rt);
   const Actions = makeActions(rt);
-  const { ConfigMetaCard, StorageCard } = makePathsCards(rt);
   const SettingsDialog = makeDialog(rt);
   const LoadStatus = makeLoadStatus({ h, t });
   // 「恢复默认」用的内置默认值：编译期没有第二份，装配时向宿主取一次。
@@ -81,11 +76,7 @@ export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ c
   return function PetConfigSection() {
     const [saving, setBusy] = useState(false);
     const [msg, setMsg] = useState<Feedback>({ kind: '', text: '' });
-    // 权限申请的反馈，就地显示在按钮旁，与保存反馈分离。
-    const [permMsg, setPermMsg] = useState<Feedback>({ kind: '', text: '' });
-    // 设置页根节点：Ctrl+S 只在它可见时接管（DSH 若在别的设置页保持本组件挂载，不能把别人的快捷键抢走）
-    const rootRef = useRef<HTMLElement | null>(null);
-    // 确认 / 提示弹窗：remove 删除宠物、lastOne 只剩一只删不了、sync 同步覆盖、corrupt 用户配置已损坏。
+    // 确认 / 提示弹窗：remove 删除宠物、lastOne 只剩一只删不了、corrupt 用户配置已损坏。
     const [dialog, setDialog] = useState<DialogState>(null);
     // 宠物列表的增删改与选中项都在 settings/use-pet-list.ts：列表覆盖全部条目（main + 文件宠物）。
     const {
@@ -112,29 +103,29 @@ export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ c
     // 说明气泡：挂 body 摆位（伪元素会被窗口边缘与滚动容器裁掉），随页面卸载一起拆。
     useEffect(() => attachTipLayer(), []);
 
-    // 系统通知总开关：与其余全局开关同构，切换只改本地状态、随「保存」整包写入。
+    // 系统通知总开关：与其余全局开关同构，切换只改本地状态、改动后自动保存。
     // 不做即时写入：PUT /config 会重启桌面 Helper，全部桌面宠物窗口重建（拖拽落点清空、宠物跳回角落）。
     // 引擎重读放在保存成功后（persist 里调 reloadNotifications），保存后即时生效、无需刷新。
     const [notifyEnabled, setNotifyEnabled] = useState(true);
-    // 前台聚焦时也提醒：默认关（维持「不打扰」），与通知开关相邻，随「保存」整包写入。
+    // 前台聚焦时也提醒：默认关（维持「不打扰」），与通知开关相邻，改动后自动保存。
     const [notifyWhenFocused, setNotifyWhenFocused] = useState(false);
-    // 点击音效开关：同通知开关，随「保存」整包写入；初值 true 是内置默认，加载效应会用成品值覆盖。
+    // 点击音效开关：同通知开关，改动后自动保存；初值 true 是内置默认，加载效应会用成品值覆盖。
     const [clickSound, setClickSound] = useState(true);
-    // 悬浮显示名字（全局）：缺键按显示处理，随「保存」整包写入；初值 true 是内置默认。
+    // 悬浮显示名字（全局）：缺键按显示处理，改动后自动保存；初值 true 是内置默认。
     const [nameTooltip, setNameTooltip] = useState(true);
     // 自动化任务静默（全局）：定时任务投递开启的轮次不写状态、不弹通知；手动轮不受影响。
     const [automationSilent, setAutomationSilent] = useState(false);
-    // 一级右键菜单的选显与顺序（条目级）：空数组 = 默认，随「保存」整包写入。
+    // 一级右键菜单的选显与顺序（条目级）：空数组 = 默认，改动后自动保存。
     const [menu, setMenu] = useState<readonly string[]>([]);
-    // 抛掷锁定开关（全局）：切换只改本地状态，随「保存」一起提交。
+    // 抛掷锁定开关（全局）：切换只改本地状态，改动后自动保存。
     const [confineScreen, setConfineScreen] = useState(false);
-    // 系统托盘开关（全局）：随「保存」一起提交；宿主半侧据此决定建不建托盘、没桌面宠物时还值不值得常驻 Helper。
+    // 系统托盘开关（全局）：改动后自动保存；宿主半侧据此决定建不建托盘、没桌面宠物时还值不值得常驻 Helper。
     const [trayEnabled, setTrayEnabled] = useState(true);
-    // 物理参数（全局）：只改本地状态，随「保存」整包写入；初值仅占位，成品加载成功后才允许编辑与保存。
+    // 物理参数（全局）：只改本地状态，改动后自动保存；初值仅占位，成品加载成功后才允许编辑与保存。
     const [physics, setPhysics] = useState<PhysicsParams>({ ...DEFAULT_PHYSICS });
     // 字体（全局默认）：与 physics 同一套语义；初值仅占位，成品加载成功后才允许编辑与保存。
     const [font, setFont] = useState<FontConfig>({ ...DEFAULT_FONT });
-    // 动作频率权重（main 条目）：三项合计 ≤ 100，随机动作是余量；随「保存」整包写入。
+    // 动作频率权重（main 条目）：三项合计 ≤ 100，随机动作是余量；改动后自动保存。
     const [weights, setWeights] = useState<Weights>({ ...DEFAULT_WEIGHTS });
     // 头像预览的破缓存版本号：上传成功后换一个，预览才会重新取图（同一 URL 会被浏览器记住）。
     const [avatarVersion, setAvatarVersion] = useState(Date.now());
@@ -165,18 +156,52 @@ export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ c
     );
 
     // 配置没就绪（加载中 / 失败）时整页只读，避免在占位值上编辑再保存回去。
+    // 自动保存期间不禁用控件：否则滑杆连续拖动、快速切换开关会被写盘打断。
     const { loadState, retry } = useConfigLoad(rt, applyConfig);
-    const busy = saving || loadState !== 'ready';
+    const disabled = loadState !== 'ready';
+    const busy = saving || disabled;
 
-    // 切换系统通知：只改本地状态（开启时顺带借这次用户手势申请权限），配置在点「保存」时整包写入。
+    // 自动保存：防抖写盘；上次写盘未结束时排队重试，避免重入保护丢掉最后一次改动。
+    const saveRef = useRef<(options?: SaveOptions) => Promise<void>>(async () => {});
+    const savingRef = useRef(false);
+    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const queuedOverrideRef = useRef<Partial<SaveFields> | undefined>(undefined);
+    savingRef.current = saving;
+
+    const cancelAutoSave = (): void => {
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+
+    /** 立即保存；写盘期间有新请求则排队，写完后补写。 */
+    const saveNow = (override?: Partial<SaveFields>): void => {
+      cancelAutoSave();
+      if (savingRef.current) {
+        if (override !== undefined) queuedOverrideRef.current = override;
+        timerRef.current = setTimeout(() => saveNow(queuedOverrideRef.current), AUTO_SAVE_DELAY);
+        return;
+      }
+      const pending = override ?? queuedOverrideRef.current;
+      queuedOverrideRef.current = undefined;
+      void saveRef.current(pending === undefined ? undefined : { override: pending });
+    };
+
+    /** 表单改动后的防抖保存。 */
+    const scheduleAutoSave = (): void => {
+      cancelAutoSave();
+      timerRef.current = setTimeout(() => saveNow(), AUTO_SAVE_DELAY);
+    };
+
+    useEffect(() => () => cancelAutoSave(), []);
+
+    // 切换系统通知：只改本地状态（开启时顺带借这次用户手势申请权限），配置在改动后自动保存。
     const toggleNotify = async (v: boolean) => {
       setNotifyEnabled(v);
       // 开启时借用户手势申请系统通知权限（无手势的自动申请可能被浏览器静默压制）。
       if (v) await requestNotificationPermission();
     };
-
-    // 「测试弹窗」：先拿权限再发一条测试通知，理由与引导就地显示。
-    const testNotification = () => void runNotificationTest({ t, report: setPermMsg });
 
     // 当前选中的宠物对象（表单数据源）；selId 由 add/remove/sync 同步维护，列表非空时恒有效
     const cur = pets.find((p) => p.id === selId) ?? null;
@@ -234,11 +259,10 @@ export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ c
     };
     const setGlobalFlag = (key: GlobalFlagKey, value: boolean): void => flagSetters[key](value);
 
-    /** 局部补丁写入：字体与物理参数都是「整段对象 + 改几个字段」。 */
+    /** 局部补丁写入：字体是「整段对象 + 改几个字段」。 */
     const patchFont = (patch: Partial<FontConfig>): void => setFont((current) => ({ ...current, ...patch }));
-    const patchPhysics = (patch: Partial<PhysicsParams>): void => setPhysics((current) => ({ ...current, ...patch }));
 
-    // 写路径在 settings/write-flow.ts：保存、请求同步与「确认」派发都走同一条校验与落盘。
+    // 写路径在 settings/write-flow.ts：自动保存与「确认」派发都走同一条校验与落盘。
     // 传的是回调而不是值——save 每次渲染重建，捕获状态会拿旧值存盘。
     const write = createWriteFlow({
       fields: () => ({
@@ -265,8 +289,25 @@ export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ c
       packWrites,
       userFile: () => paths?.user ?? '',
       t,
-      onRemove: remove,
+      onRemove: () => {
+        remove();
+        scheduleAutoSave();
+      },
     });
+
+    // saveRef 每次渲染转发一次：定时器回调必须读到最新表单状态（write.save 捕获的是当次闭包）。
+    useEffect(() => {
+      saveRef.current = (options) => write.save(options);
+    });
+
+    // 「重置位置」：清掉拖拽记录 + 广播给其它浏览上下文，并把 main 宠物位置写回默认右下角。
+    const resetPosition = (): void => {
+      cancelAutoSave();
+      clearCustomPos();
+      void resetPetPosition();
+      const resetPets = mainPets.map((pet) => ({ ...pet, position: { ...DEFAULT_POSITION } }));
+      saveNow({ pets: resetPets });
+    };
 
     // 每张卡的「恢复默认」共用一条路径：卡片只发默认值，先弹确认，确认后才填表并立即保存一次。
     // 补丁暂存在这里，弹窗只负责问与答。
@@ -276,7 +317,7 @@ export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ c
       pendingReset.current = () => {
         apply();
         // setState 还没生效，新值只能靠 override 带进保存，否则写回磁盘的是旧值
-        void write.save({ override });
+        saveNow(override);
       };
       setDialog({ kind: 'reset' });
     };
@@ -309,37 +350,6 @@ export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ c
     // 外观与字体卡
     const resetFont = (next: FontConfig): void => resetCard(() => setFont(next), { font: next });
 
-    // 物理卡与移动端效果卡共用 physics 段：各自只带自己那几个键，合进当前值再保存。
-    const resetPhysics = (patch: Partial<PhysicsParams>): void => {
-      const next = { ...physics, ...patch };
-      resetCard(() => setPhysics(next), { physics: next });
-    };
-
-    // 动作频率卡
-    const resetWeights = (next: Weights): void => resetCard(() => setWeights(next), { animationWeights: next });
-
-    // 快捷键必须用最新的 save：save 每次渲染都重建（闭包捕获 pets / physics 等状态），
-    // 直接塞进 useEffect([]) 会拿旧状态存盘；这里每次渲染转发一次。
-    const saveRef = useRef<() => void>(() => {});
-    useEffect(() => {
-      saveRef.current = () => void write.save();
-    });
-
-    // Ctrl+S / Cmd+S 保存：页面很长，改完不必滚到底部找按钮。
-    // 只在本设置页可见时接管，且只在真要保存时 preventDefault，否则会拦掉浏览器的「保存网页」。
-    useEffect(() => {
-      const onKey = (e: KeyboardEvent): void => {
-        if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
-        if (e.key.toLowerCase() !== 's') return;
-        const root = rootRef.current;
-        if (!root || !root.isConnected || root.getClientRects().length === 0) return;
-        e.preventDefault();
-        saveRef.current();
-      };
-      document.addEventListener('keydown', onKey);
-      return () => document.removeEventListener('keydown', onKey);
-    }, []);
-
     // 各卡的默认值切片：整份默认值没取到时为 null（按钮禁用）；某个字段缺了就回落到当前值，
     // 免得因为内置配置少写一个键就把整张卡的恢复按钮废掉。
     const defaultsGlobal: GlobalFlags | null =
@@ -355,9 +365,17 @@ export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ c
             trayEnabled: defaults.trayEnabled ?? globalFlags.trayEnabled,
           };
 
+    // 所有会改配置的控件都接同一条防抖自动保存路径。
+    const updatePet = (patch: PetPatch): void => { update(patch); scheduleAutoSave(); };
+    const addPet = (): void => { add(); scheduleAutoSave(); };
+    const setGlobalFlagAuto = (key: GlobalFlagKey, value: boolean): void => {
+      setGlobalFlag(key, value);
+      scheduleAutoSave();
+    };
+    const patchFontAuto = (patch: Partial<FontConfig>): void => { patchFont(patch); scheduleAutoSave(); };
+
     // 卡片顺序即阅读顺序：先编辑宠物，再改全局默认，最后是落盘位置与弹窗。
     return h('section', {
-      ref: rootRef,
       className: 'dsh-pet-cfg',
       style: { maxWidth: '720px' },
       children: [
@@ -372,72 +390,39 @@ export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ c
 
         h(LoadStatus, { loadState, onRetry: retry }),
 
-        h(KindTabs, { kinds, kind, busy, onSelect: selectKind }),
-        h(PetTabs, { pets: visiblePets, selId, busy, onSelect: select, onAdd: add }),
+        // 只有内置一种时不显示「种类」条：无需切换，直接展示宠物列表。
+        kinds.length > 1 ? h(KindTabs, { kinds, kind, busy: disabled, onSelect: selectKind }) : null,
+        h(PetTabs, { pets: visiblePets, selId, busy: disabled, onSelect: select, onAdd: addPet }),
         h(PetCard, {
           pet: cur,
-          busy,
-          msg,
-          // 预览与聊天面板同一个地址：内置回默认 logo，所以无需区分「有没有头像」。
+          busy: disabled,
+          // 预览与聊天面板同一个地址：内置回默认全身立绘，所以无需区分「有没有头像」。
           avatarSrc: avatarUrl(cur?.assetRoot ?? '', avatarVersion),
           avatarBusy,
           // 内置条目没有这个能力：不传 onAvatar，卡片就只渲染预览。
           ...(avatarEditable ? { onAvatar: uploadAvatar } : {}),
-          onChange: update,
-          onSave: () => void write.save(),
-          onRemove: requestRemove,
+          onChange: updatePet,
+          ...(cur !== null && !isDefaultPet(cur) ? { onRemove: requestRemove } : {}),
         }),
         h(GlobalCard, {
-          busy,
+          busy: disabled,
           values: globalFlags,
-          onChange: setGlobalFlag,
+          onChange: setGlobalFlagAuto,
           defaults: defaultsGlobal,
           onReset: resetGlobal,
         }),
         h(FontCard, {
-          busy,
+          busy: disabled,
           font,
-          onChange: patchFont,
+          onChange: patchFontAuto,
           defaults: defaults?.font ?? null,
           onReset: resetFont,
         }),
-        h(PhysicsCard, {
-          busy,
-          physics,
-          defaults: defaults?.physics ?? null,
-          onReset: resetPhysics,
-          onChange: patchPhysics,
-        }),
-        h(MotionCard, {
-          busy,
-          weights,
-          onChange: setWeights,
-          defaults: defaults?.animationWeights ?? null,
-          onReset: resetWeights,
-        }),
-        h(MobileCard, {
-          busy,
-          physics,
-          onChange: patchPhysics,
-          defaults: defaults?.physics ?? null,
-          onReset: resetPhysics,
-        }),
-        h(MenuCard, { busy, value: menu, onChange: setMenu }),
         h(Actions, {
-          busy,
+          busy: disabled,
           msg,
-          permMsg,
-          onSave: () => void write.save(),
-          onSync: write.requestSync,
-          onTestNotification: testNotification,
+          onResetPosition: resetPosition,
         }),
-
-        // 保存按钮以下是参考类卡片：只读说明，改不改都不用点保存。
-        h(ShortcutsCard, {}),
-
-        // 落盘位置两张卡都靠 meta，读不到就整块不出现。
-        paths ? h(ConfigMetaCard, { paths }) : null,
-        paths ? h(StorageCard, { paths }) : null,
 
         dialog
           ? h(SettingsDialog, { dialog, selId, onDismiss: () => setDialog(null), onConfirm: confirmDialog })

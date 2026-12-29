@@ -9,7 +9,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { mainPetsOf, petKinds, usePetList } from './use-pet-list.ts';
+import { isDefaultPet, mainPetsOf, petKinds, usePetList } from './use-pet-list.ts';
 import { petBridge } from './bridge.ts';
 import type { Pet } from '../../shared/types.ts';
 
@@ -62,7 +62,7 @@ describe('mainPetsOf —— PUT /config 的提交内容', () => {
  * @param initial - 本次用例的初始列表，相当于容器拍平的成品。
  * @param body - 用 `render()` 取最新视图后执行断言。
  */
-function harness(initial: readonly Pet[], body: (render: () => ReturnType<typeof usePetList>) => void): void {
+function harness(initial: readonly Pet[], body: (render: () => ReturnType<typeof usePetList>) => void, onDialog: (dialog: unknown) => void = () => {}): void {
   const saved = petBridge.current;
   petBridge.current = initial.map((item) => ({ ...item, position: { ...item.position } }));
   const states: unknown[] = [];
@@ -91,7 +91,7 @@ function harness(initial: readonly Pet[], body: (render: () => ReturnType<typeof
   try {
     body(() => {
       cursor = 0;
-      return usePetList(rt as never, () => {});
+      return usePetList(rt as never, onDialog);
     });
   } finally {
     petBridge.current = saved;
@@ -112,5 +112,26 @@ describe('usePetList —— 删除后的选中项', () => {
       assert.equal(list.selId, 'd2', '应选中同一角色包里剩下的那只');
       assert.equal(list.pets.find((item) => item.id === list.selId)?.assetRoot, 'daily', '选中项仍属于角色包');
     });
+  });
+});
+
+describe('usePetList —— 默认宠物保护', () => {
+  test('isDefaultPet 只认 main 条目的 main 实例', () => {
+    assert.equal(isDefaultPet(pet('main', 'main')), true);
+    assert.equal(isDefaultPet(pet('main')), true, '未打 assetRoot 的老实例也算 main');
+    assert.equal(isDefaultPet(pet('main-2', 'main')), false);
+    assert.equal(isDefaultPet(pet('main', 'daily')), false);
+  });
+
+  test('默认小秋不能删除：请求删除不弹确认，直接删也不移除', () => {
+    const dialogs: unknown[] = [];
+    harness([pet('main', 'main'), pet('d1', 'daily')], (render) => {
+      let list = render();
+      list.requestRemove();
+      assert.deepEqual(dialogs, [], '默认宠物不该弹删除确认');
+      list.remove();
+      list = render();
+      assert.deepEqual(list.pets.map((item) => item.id), ['main', 'd1'], '默认宠物仍在列表中');
+    }, (dialog) => dialogs.push(dialog));
   });
 });

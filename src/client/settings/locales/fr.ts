@@ -6,21 +6,21 @@ import type { Key } from './zh.ts';
 export const fr: Record<Key, string> = {
   nav: 'Configuration des compagnons',
   intro:
-    "Gérez plusieurs compagnons : chacun a sa taille et sa position (appliquées immédiatement après l'enregistrement).",
+    "Gérez plusieurs compagnons : chacun a sa taille et sa position (les modifications sont enregistrées automatiquement et appliquées immédiatement).",
   // 卡片标题与卡片级说明；说明统一进问号气泡。
   petCardTitle: 'Compagnon',
   avatarLabel: 'Avatar',
   avatarHint:
-    'La petite image affichée à côté des messages de ce compagnon dans le panneau de discussion. Sans envoi, le logo par défaut du plugin est utilisé ; un envoi prend effet immédiatement et remplace le précédent, sans cliquer sur « Enregistrer ».',
+    'La petite image affichée à côté des messages de ce compagnon dans le panneau de discussion. Sans envoi, le logo par défaut du plugin est utilisé ; un envoi prend effet immédiatement et remplace le précédent.',
   avatarUpload: 'Envoyer un avatar',
   avatarChange: 'Changer',
   avatarUploading: 'Envoi…',
   avatarUploaded: 'Avatar mis à jour',
   petCardHint:
-    'Réglages par compagnon : nom / taille / affichage / coin / décalages / les deux interrupteurs de fonctionnalités. Cliquez sur « Enregistrer » en bas pour appliquer immédiatement.',
+    'Réglages par compagnon : afficher ou masquer / nom / taille. Les modifications sont enregistrées automatiquement et appliquées immédiatement.',
   globalTitle: 'Interrupteurs globaux',
   globalHint:
-    "Partagés par tous les compagnons (un pet pack peut les remplacer dans son propre fichier de type). Ces interrupteurs ne modifient que l'état local et sont écrits dans la configuration utilisateur lors de l'enregistrement (jamais immédiatement) ; les notifications système sont relues juste après l'enregistrement, sans rafraîchir la page.",
+    "Partagés par tous les compagnons (un pet pack peut les remplacer dans son propre fichier de type). Ces interrupteurs sont enregistrés automatiquement dès modification ; les notifications système sont relues immédiatement, sans rafraîchir la page.",
   cornerHint: "Le coin de l'écran auquel le compagnon se colle (par zone de travail de chaque écran en mode bureau).",
   marginXHint: "Distance horizontale au coin choisi (px) ; n'importe quel nombre.",
   marginYHint: "Distance verticale au coin choisi (px) ; n'importe quel nombre.",
@@ -42,7 +42,7 @@ export const fr: Record<Key, string> = {
   atLeastOne: 'Gardez au moins un compagnon.',
   emptyPets: "Aucun compagnon pour l'instant — cliquez sur « Ajouter un compagnon » pour en créer un.",
   sizeLabel: 'Taille (largeur px)',
-  sizeHint: 'La hauteur est automatique = largeur × 9/16.',
+  sizeHint: 'Faites glisser le curseur (160–800px) ; hauteur automatique = largeur × 9/16.',
   sizePercentLabel: 'Largeur d’écran max (%)',
   sizePercentHint:
     'Part de la largeur d’écran que le pet peut occuper : 100 = jamais plus large qu’un écran (identique au px sur une fenêtre large) ; 30–40 le rend nettement plus petit sur téléphone sans changer le bureau. Calculé une fois au chargement ; rechargez après redimensionnement.',
@@ -59,6 +59,8 @@ export const fr: Record<Key, string> = {
   displayHint: 'Activé = visible dans le navigateur et sur le bureau ; désactivé = masqué partout. Aucun côté à choisir : le bureau affiche le compagnon de bureau, le navigateur celui du web.',
   'display.both': 'Visible',
   'display.none': 'Masqué',
+  visibilityOn: 'Le compagnon est affiché',
+  visibilityOff: 'Le compagnon est masqué',
   cornerLabel: 'Position',
   'corner.top-left': 'En haut à gauche',
   'corner.top-right': 'En haut à droite',
@@ -69,6 +71,8 @@ export const fr: Record<Key, string> = {
   save: 'Enregistrer',
   saveHotkey: 'Ctrl+S / Cmd+S',
   sync: 'Synchroniser',
+  resetPosition: 'Réinitialiser la position',
+  resetPositionHint: 'Remet le pet dans le coin inférieur droit par défaut et efface les positions glissées',
   confirmSync:
     'Synchroniser ? La configuration par défaut intégrée (tous les champs + commentaires) remplacera la configuration utilisateur ; vos personnalisations actuelles seront perdues.',
   corruptTitle: 'Configuration utilisateur corrompue — non enregistrée',
@@ -86,7 +90,7 @@ export const fr: Record<Key, string> = {
   logFile: 'Fichier journal (pour le dépannage ; peut être vidé)',
   logFileNote:
     "L'application de bureau n'a pas de console : tous les journaux d'exécution du plugin (démarrage, plantages / redémarrages des compagnons, erreurs et avertissements) sont écrits dans ce seul fichier — joignez-le à vos rapports de problème. Limité à 1 Mo ; une fois plein, seuls les 512 Ko les plus récents sont conservés.",
-  saved: 'Enregistré — les compagnons sont à jour immédiatement.',
+  saved: 'Enregistré automatiquement — les compagnons sont à jour immédiatement.',
   loadError: 'Échec du chargement de la configuration',
   saveError:
     "Échec de l'enregistrement de la configuration. Vérifiez la connexion au serveur, les droits d'écriture du dossier de configuration et le journal du serveur.",
@@ -119,7 +123,7 @@ export const fr: Record<Key, string> = {
     'Les tours lancés par une tâche planifiée restent totalement silencieux : aucun état de travail, aucune voix, aucune notification. Vos propres messages ne sont pas concernés. Désactivé par défaut.',
   clickSoundToggle: 'Son au clic',
   clickSoundToggleHint:
-    "Joue le son intégré (assets/sound/click-duck.wav, volume 0,5) quand on clique sur un compagnon ; les clics répétés en moins de 100 ms ne sonnent qu'une fois, donc plusieurs compagnons ne se superposent jamais. Désactivez-le pour un silence total. Écrit dans la configuration utilisateur avec « Enregistrer ».",
+    "Joue le son intégré (assets/sound/click-duck.wav, volume 0,5) quand on clique sur un compagnon ; les clics répétés en moins de 100 ms ne sonnent qu'une fois, donc plusieurs compagnons ne se superposent jamais. Désactivez-le pour un silence total. Les modifications sont enregistrées automatiquement.",
   confineToggle: "Limiter à l'écran actuel",
   confineToggleHint:
     "Multi-écrans : une fois activé, le compagnon reste sur l'écran où il se trouve — un compagnon lancé ne rebondit que sur l'écran du relâchement (les jointures d'écrans font office de murs, il ne passe pas sur l'écran voisin) et l'errance autonome ne se fait que sur l'écran actuel (tout pas qui franchirait la jointure est annulé). Désactivé, il traverse les écrans comme d'habitude. Mode bureau uniquement — l'overlay du navigateur reste de toute façon dans la zone visible.",
@@ -182,7 +186,7 @@ export const fr: Record<Key, string> = {
     'Vérifiez les paramètres physiques : gravité / frottement au sol ≥ 0, rebond entre 0 et 1, force de lancer > 0.',
   fontTitle: 'Apparence et police',
   fontHint:
-    "La famille s'applique partout où la police bonbon est utilisée : bulle du compagnon, infobulle, fenêtre de discussion, fenêtre de score ; la taille ne concerne que la bulle et l'infobulle (les fenêtres de discussion et de score gardent la leur). Valeurs globales par défaut, partagées par tous les compagnons (un pet pack peut les remplacer dans son propre fichier de type) ; écrites dans la configuration utilisateur lors de l'enregistrement — immédiat dans le navigateur, et sur le bureau après rechargement des fenêtres par l'enregistrement.",
+    "La famille s'applique partout où la police bonbon est utilisée : bulle du compagnon, infobulle, fenêtre de discussion, fenêtre de score ; la taille ne concerne que la bulle et l'infobulle (les fenêtres de discussion et de score gardent la leur). Valeurs globales par défaut, partagées par tous les compagnons (un pet pack peut les remplacer dans son propre fichier de type) ; les modifications sont enregistrées automatiquement et appliquées immédiatement.",
   fontFamilyLabel: 'Police',
   fontFamilyHint:
     "« Bonbon (intégrée) » est fournie avec le plugin ; les autres sont des polices système. Si une police manque sur la machine, la pile passe à la suivante (jamais de vide ni d'erreur).",

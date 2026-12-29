@@ -10,7 +10,7 @@ import { ROUTE_PATH } from './constants.ts';
 export const LOGO_URL = ROUTE_PATH + '/logo';
 
 /**
- * 宠物头像地址：按素材根取，没上传过的由宿主回退默认 logo。
+ * 宠物头像地址：按素材根取，没上传过的由宿主回退默认全身立绘。
  *
  * 参数名刻意用 `root` 而不是 `pet`：它和其它端点的 `pet`（宠物实例 id，如 `main`）不是一回事，
  * 这里是素材根（目录前缀，如 `baimao`）。同名不同义会让第三方按 `pet` 的既有语义调用后静默拿到默认图。

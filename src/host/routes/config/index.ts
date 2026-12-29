@@ -31,6 +31,12 @@ export async function handleConfigRoutes(deps: PetRouteDeps, input: RouteInput):
   if (input.rest === 'pet-display') return setPetDisplay(deps, input);
   // 整个种类层的实例写回（设置页改文件宠物的配置 → POST /pet-config）
   if (input.rest === 'pet-config') return savePetLayer(deps, input);
+  // 位置重置信号：不写配置、不重启 Helper，只通过 config 状态段通知所有客户端清掉拖拽落点。
+  if (input.rest === 'position-reset') {
+    if (input.method !== 'POST') return methodNotAllowed();
+    deps.state.writeSection('config', { positionReset: true });
+    return okResult({ ok: true });
+  }
   // 配置文件路径 + 存储位置清单（设置页「高级配置」与「卸载与存储」展示用）
   if (input.rest === 'config/meta') return getMeta(deps);
   // 内置默认配置：设置页「按卡片恢复默认」的取值来源。只读、不合并用户层，

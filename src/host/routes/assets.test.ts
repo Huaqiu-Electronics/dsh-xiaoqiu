@@ -1,5 +1,5 @@
 /**
- * 素材路由的 `/logo` 分支：缺省回包内 logo，带 `root=<素材根>` 时回该宠物的自定义头像。
+ * 素材路由的 `/logo` 分支：缺省回包内全身立绘 `main-character.png`，带 `root=<素材根>` 时回该宠物的自定义头像。
  *
  * 只钉本模块的 root 分支；其余素材端点（thumb / pic / font / sound）经真实 router 在
  * routes.test.ts 覆盖，这里不重复搭那一套。
@@ -96,7 +96,7 @@ describe('handleAssetsRoutes —— /logo?root=', () => {
 
   test('带 root 但没上传过 → 不回头像（继续走默认 logo 分支）', async () => {
     const result = await readLogo('?root=cat');
-    // 源码形态下包内 assets/logo.png 不可达，所以断言「不是 pet 目录里的文件」即可
+    // 源码形态下包内 assets/main-character.png 不可达，所以断言「不是 pet 目录里的文件」即可
     assert.ok(result === undefined || result.kind !== 'file' || !result.file.startsWith(dir));
   });
 
@@ -118,7 +118,7 @@ describe('handleAssetsRoutes —— /logo?root=', () => {
     const result = await readLogo('?root=main');
     assert.ok(
       result === undefined || result.kind !== 'file' || !result.file.startsWith(dir),
-      'main 只能回包内默认 logo',
+      'main 只能回包内默认全身立绘',
     );
     assert.equal(readFileSync(join(dir, 'main-avatar.png')).equals(PNG), true, '残留文件不被删除');
   });

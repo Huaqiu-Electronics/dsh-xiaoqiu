@@ -7,6 +7,7 @@
 import type { FunctionComponent, ReactNode } from 'react';
 import { petBridge } from '../settings/bridge.ts';
 import { flattenConfigPets, shouldRenderInWeb } from '../../shared/config.ts';
+import { clearCustomPos } from './position-store.ts';
 import { ROUTE_PATH } from '../../shared/constants.ts';
 import { readFocusSession } from '../../shared/focus-session.ts';
 import { readMenuItems } from '../../shared/menu.ts';
@@ -210,8 +211,10 @@ export function createPetMulti(
       const applySection = (name: SectionLeafName, leaf: StateLeaf): void => {
         switch (name) {
           case 'config':
-            // 配置被别处改过（唯一写方是 POST /pet-display），重新拉取并拍平。
-            // 叶子 data 只是信号，配置本体太大，不能塞进 /state。
+            // 配置被别处改过（写方包括 POST /pet-display 与 POST /position-reset），重新拉取并拍平。
+            // 位置重置时跨上下文清掉拖拽落点：桌面 Helper 与设置页不在同一个 localStorage 源。
+            if (leaf.data && typeof leaf.data === 'object'
+              && (leaf.data as { positionReset?: unknown }).positionReset === true) clearCustomPos();
             petBridge.reload();
             return;
           case 'workStatus': {
@@ -356,6 +359,13 @@ export function createPetMulti(
         setDesktopOnline(readDesktopPresence(s.sections.desktop));
         if (baseline === null) {
           baseline = flattenCounters(s); // 首拉只记基线，不渲染。
+          // 重置信号可能在页面 / Helper 启动前写下，首拉也要补一次清位置。
+          const cfgData = s.sections.config?.data;
+          if (cfgData && typeof cfgData === 'object'
+            && (cfgData as { positionReset?: unknown }).positionReset === true) {
+            clearCustomPos();
+            petBridge.reload();
+          }
           // 跳会话是一次性信号：页面没开时写下的那条会被首拉基线吞掉，这里按写入时刻补一次。
           applyFocusSession(s.sections.focusSession?.data);
           // 菜单项是当前状态而不是事件，首拉也必须装上，否则刷新后第三方菜单会一直为空。

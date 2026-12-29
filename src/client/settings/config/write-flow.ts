@@ -1,5 +1,5 @@
 /**
- * 设置页的写路径编排：保存、请求同步、以及确认弹窗里那一下「确认」到底做什么。
+ * 设置页的写路径编排：自动保存、以及确认弹窗里那一下「确认」到底做什么。
  * 三个动作都要先过一遍表单校验（同一套规则），再把结果翻译成红字或弹窗——调用方只接状态。
  * 传进来的是回调而不是值：`save` 每次渲染重建，直接捕获状态会拿旧值存盘。
  * @module dsh-pet/src/client/settings/config/write-flow
@@ -20,9 +20,9 @@ export interface WriteFlowDeps {
   packWrites: () => readonly PackWrite[];
   /** 当前是否正在保存（重入保护）。 */
   busy: () => boolean;
-  /** 置保存中标志；写盘期间表单整体禁用。 */
+  /** 置保存中标志；仅用于写盘重入保护，控件不禁用（自动保存会排队）。 */
   setBusy: (busy: boolean) => void;
-  /** 就地显示保存 / 同步反馈。 */
+  /** 就地显示自动保存反馈。 */
   setMsg: (feedback: Feedback) => void;
   /** 打开或关闭弹窗。 */
   setDialog: (dialog: DialogState) => void;

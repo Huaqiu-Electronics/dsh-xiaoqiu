@@ -5,21 +5,21 @@ import type { Key } from './zh.ts';
 
 export const pt: Record<Key, string> = {
   nav: 'Configuração do pet',
-  intro: 'Gerencie vários pets: cada um tem tamanho e posição próprios (aplicado na hora após salvar).',
+  intro: 'Gerencie vários pets: cada um tem tamanho e posição próprios (as alterações são salvas automaticamente e aplicadas na hora).',
   // 卡片标题与卡片级说明；说明统一进问号气泡。
   petCardTitle: 'Pet',
   avatarLabel: 'Avatar',
   avatarHint:
-    'A imagem pequena exibida ao lado das mensagens deste pet no painel de conversa. Sem envio, usa-se o logotipo padrão do plugin; o envio vale na hora e substitui o anterior, sem clicar em "Salvar".',
+    'A imagem pequena exibida ao lado das mensagens deste pet no painel de conversa. Sem envio, usa-se o logotipo padrão do plugin; o envio vale na hora e substitui o anterior.',
   avatarUpload: 'Enviar avatar',
   avatarChange: 'Trocar',
   avatarUploading: 'Enviando…',
   avatarUploaded: 'Avatar atualizado',
   petCardHint:
-    'Ajustes por pet: nome / tamanho / exibição / posição / deslocamentos / os dois interruptores. Clique em "Salvar" no fim para aplicar na hora.',
+    'Ajustes por pet: mostrar ou ocultar / nome / tamanho. As alterações são salvas automaticamente e aplicadas na hora.',
   globalTitle: 'Interruptores globais',
   globalHint:
-    'Compartilhados por todos os pets (um pet pack pode sobrescrevê-los no arquivo do próprio tipo). Estes interruptores só mudam o estado local e são gravados na configuração do usuário ao "Salvar" (nunca na hora); as notificações do sistema são relidas logo após salvar, sem recarregar a página.',
+    'Compartilhados por todos os pets (um pet pack pode sobrescrevê-los no arquivo do próprio tipo). Estes interruptores são salvos automaticamente ao serem alterados; as notificações do sistema são relidas na hora, sem recarregar a página.',
   cornerHint: 'Em qual canto da tela o pet fica (no desktop, conforme a área de trabalho de cada monitor).',
   marginXHint: 'Distância horizontal até o canto escolhido (px); qualquer número.',
   marginYHint: 'Distância vertical até o canto escolhido (px); qualquer número.',
@@ -41,7 +41,7 @@ export const pt: Record<Key, string> = {
   atLeastOne: 'Mantenha pelo menos um pet.',
   emptyPets: 'Nenhum pet ainda — clique em "Adicionar pet" para criar.',
   sizeLabel: 'Tamanho (largura px)',
-  sizeHint: 'A altura é automática = largura × 9/16.',
+  sizeHint: 'Arraste o controle (160–800px); a altura é automática = largura × 9/16.',
   sizePercentLabel: 'Largura máx. da tela (%)',
   sizePercentHint:
     'Quanto da largura da tela o pet pode ocupar: 100 = nunca mais largo que uma tela (igual ao px em janelas largas); 30–40 deixa bem menor no celular sem mudar o desktop. Calculado uma vez ao carregar; recarregue após redimensionar.',
@@ -58,6 +58,8 @@ export const pt: Record<Key, string> = {
   displayHint: 'Ativado = visível no navegador e na área de trabalho; desativado = oculto em todos os lugares. Não é preciso escolher lado: a área de trabalho mostra a mascote de desktop e o navegador a da web.',
   'display.both': 'Visível',
   'display.none': 'Oculta',
+  visibilityOn: 'Mascote visível no momento',
+  visibilityOff: 'Mascote oculta no momento',
   cornerLabel: 'Posição',
   'corner.top-left': 'Canto superior esquerdo',
   'corner.top-right': 'Canto superior direito',
@@ -68,6 +70,8 @@ export const pt: Record<Key, string> = {
   save: 'Salvar',
   saveHotkey: 'Ctrl+S / Cmd+S',
   sync: 'Sincronizar',
+  resetPosition: 'Redefinir posição',
+  resetPositionHint: 'Volta o pet ao canto inferior direito padrão e limpa as posições arrastadas',
   confirmSync:
     'Sincronizar? Isso sobrescreve a configuração do usuário com a configuração padrão incluída no projeto (todos os campos + comentários); as personalizações atuais serão perdidas.',
   corruptTitle: 'A configuração do usuário está corrompida — não salva',
@@ -85,7 +89,7 @@ export const pt: Record<Key, string> = {
   logFile: 'Arquivo de log (para diagnóstico; pode ser limpo)',
   logFileNote:
     'O app desktop do DSH não tem console, então todo log de execução do plugin (inicialização, travamentos e reinícios do pet, erros e avisos) vai para este único arquivo — anexe-o ao relatar um problema. Limite de 1 MB por arquivo; ao encher, só os 512 KB mais recentes são mantidos.',
-  saved: 'Salvo — os pets atualizaram na hora.',
+  saved: 'Salvo automaticamente — os pets atualizaram na hora.',
   loadError: 'Falha ao carregar a configuração',
   saveError:
     'Falha ao salvar a configuração. Verifique a conexão com o servidor, a permissão de escrita na pasta de configuração e o log do servidor.',
@@ -118,7 +122,7 @@ export const pt: Record<Key, string> = {
     'As rodadas iniciadas por tarefas agendadas ficam totalmente silenciosas: sem estado de trabalho, sem voz e sem notificações. Suas próprias mensagens não são afetadas. Desativado por padrão.',
   clickSoundToggle: 'Som de clique',
   clickSoundToggleHint:
-    'Toca o som de clique embutido (assets/sound/click-duck.wav, volume 0.5) quando o pet é clicado; cliques repetidos em até 100ms tocam uma vez só, então vários pets não empilham som. Desligue para silêncio total. Gravado na configuração do usuário junto com o "Salvar".',
+    'Toca o som de clique embutido (assets/sound/click-duck.wav, volume 0.5) quando o pet é clicado; cliques repetidos em até 100ms tocam uma vez só, então vários pets não empilham som. Desligue para silêncio total. As alterações são salvas automaticamente.',
   confineToggle: 'Fixar na tela atual',
   confineToggleHint:
     'Vários monitores: quando ligado, o pet fica dentro da tela em que está — um pet arremessado quica só na tela onde foi solto (as emendas entre telas viram paredes, ele não voa para a tela vizinha), e o passeio autônomo só anda dentro da tela atual (o passo que cruzaria a emenda é cancelado). Desligado, ele cruza telas normalmente. Só afeta o modo desktop — o overlay do navegador já fica dentro da viewport.',
@@ -180,7 +184,7 @@ export const pt: Record<Key, string> = {
     'Revise os valores de física: gravidade / atrito com o chão ≥ 0, restituição 0–1, força de arremesso > 0.',
   fontTitle: 'Aparência e fonte',
   fontHint:
-    'A família vale para todo texto que hoje usa a fonte candy: balão do pet, dica ao passar o mouse, janela de conversa, popup de pontuação. O tamanho vale só para o balão do pet e a dica (as janelas de conversa e de pontuação mantêm o próprio tamanho). Padrão global, compartilhado por todos os pets (um pet pack pode sobrescrever no arquivo do próprio tipo); gravado na configuração do usuário ao "Salvar" — na hora no navegador, e no desktop quando o "Salvar" recarrega as janelas do pet.',
+    'A família vale para todo texto que hoje usa a fonte candy: balão do pet, dica ao passar o mouse, janela de conversa, popup de pontuação. O tamanho vale só para o balão do pet e a dica (as janelas de conversa e de pontuação mantêm o próprio tamanho). Padrão global, compartilhado por todos os pets (um pet pack pode sobrescrever no arquivo do próprio tipo); as alterações são salvas automaticamente e aplicadas na hora.',
   fontFamilyLabel: 'Fonte',
   fontFamilyHint:
     '"Candy (embutida)" vem com o plugin; as demais são fontes do sistema. Se faltar na máquina, cai para a próxima da pilha (nunca fica em branco nem dá erro).',

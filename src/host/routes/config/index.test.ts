@@ -53,3 +53,31 @@ describe('GET /config/defaults', () => {
     assert.equal((result.obj as { reason?: string }).reason, 'generate-error');
   });
 });
+
+describe('POST /position-reset', () => {
+  test('写 config 状态段的 positionReset 信号，不碰配置文件', async () => {
+    const writes: unknown[] = [];
+    const routeDeps = {
+      ...deps(DEFAULT_FILE),
+      state: { writeSection: (name: string, data: unknown) => void writes.push([name, data]) },
+    } as unknown as PetRouteDeps;
+    const result = await handleConfigRoutes(routeDeps, {
+      url: new URL('http://localhost/dsh-pet-7340/position-reset'),
+      rest: 'position-reset',
+      method: 'POST',
+    });
+    assert.ok(result !== undefined && result.kind === 'json');
+    assert.equal(result.status, 200);
+    assert.deepEqual(writes, [['config', { positionReset: true }]]);
+  });
+
+  test('非 POST → 405', async () => {
+    const result = await handleConfigRoutes(deps(DEFAULT_FILE), {
+      url: new URL('http://localhost/dsh-pet-7340/position-reset'),
+      rest: 'position-reset',
+      method: 'GET',
+    });
+    assert.ok(result !== undefined && result.kind === 'json');
+    assert.equal(result.status, 405);
+  });
+});

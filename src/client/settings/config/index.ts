@@ -19,6 +19,7 @@ export {
   type PetLayerOutcome,
   saveConfig,
   type SaveFields,
+  resetPetPosition,
   savePetLayer,
   syncConfig,
 } from './http.ts';

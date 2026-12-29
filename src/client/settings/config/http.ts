@@ -212,3 +212,16 @@ export async function savePetLayer(entry: string, pets: readonly Pet[]): Promise
     return { kind: 'error' };
   }
 }
+
+/**
+ * 通知宿主广播「位置重置」信号：各浏览上下文据此清掉拖拽落点，回到默认角落。
+ *
+ * 不写配置文件、不重启桌面 Helper——重置后的角落默认值由设置页随保存一并落盘。
+ */
+export async function resetPetPosition(): Promise<void> {
+  try {
+    await fetch(ROUTE_PATH + '/position-reset', { method: 'POST' });
+  } catch {
+    // 广播失败不阻塞设置页本地清点与保存。
+  }
+}

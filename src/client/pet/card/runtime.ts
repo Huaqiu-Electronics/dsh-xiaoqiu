@@ -13,6 +13,7 @@ import { resolvePetSizePx } from '../../../shared/pet-size.ts';
 import { spriteScale } from '../../../shared/sprite.ts';
 import { makeWhisperBubble } from '../../bubble.ts';
 import { petBridge } from '../../settings.ts';
+import { clearCustomPos, onPositionReset, readCustomPos, writeCustomPos } from '../position-store.ts';
 import { playClickSound } from '../click-sound.ts';
 import { createMenuActions, type MenuActions } from '../menu-actions.ts';
 import { derivePetMetrics, petRootStyle, petStageStyle } from '../motion/geometry.ts';
@@ -31,6 +32,7 @@ import type { CardLive } from './live.ts';
 import type { CardViewProps } from './view.ts';
 import type { PetCardProps } from './props.ts';
 import type { PetRuntime } from '../types.ts';
+import type { Center } from '../motion/geometry.ts';
 
 /**
  * 造卡片装配根的工厂：组件级单例（气泡、状态、指令、动画流）都在这里建一次。
@@ -77,6 +79,7 @@ export function createCardRuntime(rt: PetRuntime) {
       corner: cfg.position.corner,
       margin: { x: cfg.position.marginX, y: cfg.position.marginY },
       size: effectiveSizePx,
+      customPos: readCustomPos(cfg.id),
     });
     const { actions, state } = card;
     const { corner, customPos, facing, margin, size, tipOn } = state;
@@ -119,11 +122,26 @@ export function createCardRuntime(rt: PetRuntime) {
       // eslint-disable-next-line react-hooks/exhaustive-deps -- setter 稳定，变化原因只有配置的两个尺寸字段
     }, [cfg.size, cfg.sizePercent, cfg.sprite]);
 
+    /** 落位统一入口：React 状态与本地记录一起更新，下次打开回到同一位置。 */
+    const commitCustomPos = (center: Center | null): void => {
+      actions.setCustomPos(center);
+      writeCustomPos(cfg.id, center);
+    };
+
+    // 重置位置信号（设置页 / 宿主）：本页挂载的卡片立刻回角落，本地记录一并清掉。
+    useEffect(() => onPositionReset(() => actions.setCustomPos(null)), [actions.setCustomPos]);
+
+    const posInitRef = useRef(true);
     useEffect(() => {
       actions.setCorner(cfg.position.corner);
       actions.setMargin({ x: cfg.position.marginX, y: cfg.position.marginY });
-      // 改位置是明确的「放这里」：清掉会话内的拖拽位置，让配置重新生效——
-      // 这也是设置页把跑出视口的宠物叫回来的通道。只调大小不在此列，不该丢位置。
+      // 首拍只同步角落值，不能清掉刚从本地恢复的拖拽落点。
+      if (posInitRef.current) {
+        posInitRef.current = false;
+        return;
+      }
+      // 配置里的位置后来变了（明确「放这里」）：清掉拖拽落点，让配置生效。
+      clearCustomPos(cfg.id);
       actions.setCustomPos(null);
       // eslint-disable-next-line react-hooks/exhaustive-deps -- setter 稳定，变化原因只有这三个位置字段
     }, [cfg.position.corner, cfg.position.marginX, cfg.position.marginY]);
@@ -161,7 +179,7 @@ export function createCardRuntime(rt: PetRuntime) {
       petId: cfg.id,
       root: () => rootRef.current,
       setAnim: actions.setAnim,
-      setCustomPos: actions.setCustomPos,
+      setCustomPos: commitCustomPos,
       setOnce: actions.setOnce,
     });
 
@@ -174,7 +192,7 @@ export function createCardRuntime(rt: PetRuntime) {
       pendingSquash: pendingSquashRef,
       root: () => rootRef.current,
       setAnim: actions.setAnim,
-      setCustomPos: actions.setCustomPos,
+      setCustomPos: commitCustomPos,
       setOnce: actions.setOnce,
       setTipOn: actions.setTipOn,
     });

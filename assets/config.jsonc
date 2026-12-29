@@ -220,9 +220,9 @@
       "fixedEnabled": false,
       "display": "both",
       "position": {
-        "corner": "top-right",
+        "corner": "bottom-right",
         "marginX": 24,
-        "marginY": 100
+        "marginY": 0
       }
     }
   ],

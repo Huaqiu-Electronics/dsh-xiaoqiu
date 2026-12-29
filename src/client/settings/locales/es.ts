@@ -6,21 +6,21 @@ import type { Key } from './zh.ts';
 export const es: Record<Key, string> = {
   nav: 'Configuración de mascotas',
   intro:
-    'Gestiona varias mascotas: cada una tiene su propio tamaño y posición (se aplica al instante después de guardar).',
+    'Gestiona varias mascotas: cada una tiene su propio tamaño y posición (los cambios se guardan automáticamente y se aplican al instante).',
   // 卡片标题与卡片级说明；说明统一进问号气泡。
   petCardTitle: 'Mascota',
   avatarLabel: 'Avatar',
   avatarHint:
-    'La imagen pequeña que aparece junto a los mensajes de esta mascota en el panel de chat. Sin subir nada se usa el logotipo predeterminado del plugin; al subir una imagen se aplica al instante y reemplaza la anterior, sin pulsar "Guardar".',
+    'La imagen pequeña que aparece junto a los mensajes de esta mascota en el panel de chat. Sin subir nada se usa el logotipo predeterminado del plugin; al subir una imagen se aplica al instante y reemplaza la anterior.',
   avatarUpload: 'Subir avatar',
   avatarChange: 'Cambiar',
   avatarUploading: 'Subiendo…',
   avatarUploaded: 'Avatar actualizado',
   petCardHint:
-    'Ajustes por mascota: nombre / tamaño / visualización / esquina / márgenes / los dos interruptores de funciones. Pulsa "Guardar" abajo para aplicar al instante.',
+    'Ajustes por mascota: mostrar u ocultar / nombre / tamaño. Los cambios se guardan automáticamente y se aplican al instante.',
   globalTitle: 'Interruptores globales',
   globalHint:
-    'Compartidos por todas las mascotas (un pet pack puede sobrescribirlos en el archivo de su propio tipo). Estos interruptores solo cambian el estado local y se escriben en la configuración del usuario al "Guardar" (nunca al instante); las notificaciones del sistema se vuelven a leer justo después de guardar, sin necesidad de recargar la página.',
+    'Compartidos por todas las mascotas (un pet pack puede sobrescribirlos en el archivo de su propio tipo). Estos interruptores se guardan automáticamente al cambiarlos; las notificaciones del sistema se vuelven a leer al instante, sin necesidad de recargar la página.',
   cornerHint:
     'En qué esquina de la pantalla se pega la mascota (en escritorio se calcula por el área de trabajo de cada monitor).',
   marginXHint: 'Distancia horizontal desde la esquina elegida (px); puede ser cualquier número.',
@@ -43,7 +43,7 @@ export const es: Record<Key, string> = {
   atLeastOne: 'Debe quedar al menos una mascota.',
   emptyPets: 'Aún no hay mascotas; haz clic en "Agregar mascota" para crear una.',
   sizeLabel: 'Tamaño (ancho px)',
-  sizeHint: 'La altura es automática = ancho × 9/16.',
+  sizeHint: 'Desliza el control (160–800px); la altura es automática = ancho × 9/16.',
   sizePercentLabel: 'Ancho de pantalla máx. (%)',
   sizePercentHint:
     'Cuánto del ancho de pantalla puede ocupar la mascota: 100 = nunca más ancha que una pantalla (igual que px en ventanas anchas); 30–40 la hace claramente más pequeña en el móvil sin cambiar el escritorio. Se calcula una vez al cargar; recarga tras redimensionar.',
@@ -60,6 +60,8 @@ export const es: Record<Key, string> = {
   displayHint: 'Activado = visible en el navegador y en el escritorio; desactivado = oculto en todas partes. No hay que elegir lado: el escritorio muestra la mascota de escritorio y el navegador la web.',
   'display.both': 'Visible',
   'display.none': 'Oculta',
+  visibilityOn: 'Mascota visible ahora',
+  visibilityOff: 'Mascota oculta ahora',
   cornerLabel: 'Posición',
   'corner.top-left': 'Arriba a la izquierda',
   'corner.top-right': 'Arriba a la derecha',
@@ -70,6 +72,8 @@ export const es: Record<Key, string> = {
   save: 'Guardar',
   saveHotkey: 'Ctrl+S / Cmd+S',
   sync: 'Sincronizar',
+  resetPosition: 'Restablecer posición',
+  resetPositionHint: 'Devuelve a la mascota a la esquina inferior derecha y borra las posiciones arrastradas',
   confirmSync:
     '¿Sincronizar? Esto sobrescribe la configuración del usuario con la configuración predeterminada incluida (todos los campos + comentarios); las personalizaciones actuales se perderán.',
   corruptTitle: 'La configuración del usuario está dañada; no se guardó',
@@ -87,7 +91,7 @@ export const es: Record<Key, string> = {
   logFile: 'Archivo de registro (para diagnóstico; se puede vaciar)',
   logFileNote:
     'La versión de escritorio no tiene consola, así que todos los registros de ejecución del plugin (inicio, fallos y reinicios de la mascota de escritorio, errores y advertencias) van a este único archivo; adjúntalo al reportar un problema. El límite por archivo es de 1 MB; al llenarse solo se conservan los últimos 512 KB.',
-  saved: 'Guardado: las mascotas se actualizaron al instante.',
+  saved: 'Guardado automáticamente: las mascotas se actualizaron al instante.',
   loadError: 'No se pudo cargar la configuración',
   saveError:
     'No se pudo guardar la configuración. Revisa la conexión con el servidor, los permisos de escritura del directorio de configuración y el registro del servidor.',
@@ -120,7 +124,7 @@ export const es: Record<Key, string> = {
     'Las rondas iniciadas por tareas programadas quedan totalmente silenciosas: sin estado de trabajo, sin voz ni notificaciones. Tus propios mensajes no se ven afectados. Desactivado por defecto.',
   clickSoundToggle: 'Sonido al hacer clic',
   clickSoundToggleHint:
-    'Reproduce el sonido de clic integrado (assets/sound/click-duck.wav, volumen 0.5) al hacer clic en una mascota; los clics repetidos en menos de 100 ms solo suenan una vez, así que varias mascotas nunca se superponen. Desactívalo para silencio total. Se escribe en la configuración del usuario al Guardar.',
+    'Reproduce el sonido de clic integrado (assets/sound/click-duck.wav, volumen 0.5) al hacer clic en una mascota; los clics repetidos en menos de 100 ms solo suenan una vez, así que varias mascotas nunca se superponen. Desactívalo para silencio total. Los cambios se guardan automáticamente.',
   confineToggle: 'Limitar a la pantalla actual',
   confineToggleHint:
     'Varios monitores: cuando está activado, la mascota solo se mueve dentro de la pantalla en la que está: una mascota lanzada rebota únicamente dentro de la pantalla donde se soltó (las uniones entre pantallas actúan como muros, así que nunca vuela al monitor vecino), y el vagabundeo autónomo solo camina dentro de la pantalla actual (el paso que cruzaría la unión se cancela). Desactívalo para permitir vuelos y caminatas entre pantallas. Solo afecta al modo escritorio: el overlay del navegador ya se queda dentro del viewport.',
@@ -182,7 +186,7 @@ export const es: Record<Key, string> = {
     'Revisa los parámetros de física: gravedad / fricción con el suelo ≥ 0, rebote 0–1, fuerza de lanzamiento > 0.',
   fontTitle: 'Apariencia y fuente',
   fontHint:
-    'La familia se aplica a todos los textos que ahora usan la fuente candy: globo de la mascota, tooltip al pasar el cursor, ventana de chat y ventana de puntuación. El tamaño solo se aplica al globo de la mascota y al tooltip (las ventanas de chat y de puntuación conservan su tamaño). Valor predeterminado global, compartido por todas las mascotas (un pet pack puede sobrescribirlo en el archivo de su propio tipo); se escribe en la configuración del usuario al "Guardar": al instante en el navegador y, en el escritorio, cuando Guardar recarga las ventanas de mascotas.',
+    'La familia se aplica a todos los textos que ahora usan la fuente candy: globo de la mascota, tooltip al pasar el cursor, ventana de chat y ventana de puntuación. El tamaño solo se aplica al globo de la mascota y al tooltip (las ventanas de chat y de puntuación conservan su tamaño). Valor predeterminado global, compartido por todas las mascotas (un pet pack puede sobrescribirlo en el archivo de su propio tipo); los cambios se guardan automáticamente y se aplican al instante.',
   fontFamilyLabel: 'Fuente',
   fontFamilyHint:
     '«Candy (integrada)» viene con el plugin; las demás son fuentes del sistema. Si una fuente no está instalada en esta máquina, se usa la siguiente de la pila (nunca queda en blanco ni da error).',

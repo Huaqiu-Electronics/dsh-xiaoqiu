@@ -5,21 +5,21 @@ import type { Key } from './zh.ts';
 
 export const de: Record<Key, string> = {
   nav: 'Desktop-Pet-Konfiguration',
-  intro: 'Mehrere Pets verwalten: Jedes Pet hat eigene Größe und Position (gilt sofort nach dem Speichern).',
+  intro: 'Mehrere Pets verwalten: Jedes Pet hat eigene Größe und Position (Änderungen werden automatisch gespeichert und gelten sofort).',
   // 卡片标题与卡片级说明；说明统一进问号气泡。
   petCardTitle: 'Pet-Konfiguration',
   avatarLabel: 'Avatar',
   avatarHint:
-    'Das kleine Bild neben den Nachrichten dieses Pets im Chatfenster. Ohne Upload erscheint das Standard-Logo des Plugins; ein Upload greift sofort und ersetzt das vorherige — „Speichern" ist nicht nötig.',
+    'Das kleine Bild neben den Nachrichten dieses Pets im Chatfenster. Ohne Upload erscheint das Standard-Logo des Plugins; ein Upload greift sofort und ersetzt das vorherige.',
   avatarUpload: 'Avatar hochladen',
   avatarChange: 'Ändern',
   avatarUploading: 'Wird hochgeladen…',
   avatarUploaded: 'Avatar aktualisiert',
   petCardHint:
-    'Einstellungen pro Pet: Name / Größe / Anzeige / Position / Offsets / die zwei Funktionsschalter. Nach dem Ändern unten auf „Speichern" klicken – gilt sofort.',
+    'Einstellungen pro Pet: Anzeigen oder Ausblenden / Name / Größe. Änderungen werden automatisch gespeichert und gelten sofort.',
   globalTitle: 'Globale Schalter',
   globalHint:
-    'Gilt für alle Pets (ein Pet-Pack kann dies in seiner Art-Datei überschreiben). Diese Schalter ändern nur den lokalen Zustand und werden beim „Speichern" mit in die Benutzerkonfiguration geschrieben (kein sofortiges Schreiben); Systembenachrichtigungen werden nach dem Speichern sofort neu eingelesen, ohne Neuladen der Seite.',
+    'Gilt für alle Pets (ein Pet-Pack kann dies in seiner Art-Datei überschreiben). Diese Schalter werden bei Änderungen automatisch gespeichert; Systembenachrichtigungen werden sofort neu eingelesen, ohne Neuladen der Seite.',
   cornerHint: 'An welcher Bildschirmecke das Pet klebt (im Desktop-Modus pro Monitor-Arbeitsbereich).',
   marginXHint: 'Horizontaler Abstand zur gewählten Ecke (px), beliebige Zahl.',
   marginYHint: 'Vertikaler Abstand zur gewählten Ecke (px), beliebige Zahl.',
@@ -41,7 +41,7 @@ export const de: Record<Key, string> = {
   atLeastOne: 'Mindestens ein Pet muss erhalten bleiben.',
   emptyPets: 'Noch keine Pets – auf „Pet hinzufügen" klicken, um eines zu erstellen.',
   sizeLabel: 'Größe (Breite px)',
-  sizeHint: 'Höhe automatisch = Breite × 9/16.',
+  sizeHint: 'Schieberegler (160–800px); Höhe automatisch = Breite × 9/16.',
   sizePercentLabel: 'Max. Bildschirmbreite (%)',
   sizePercentHint:
     'Wie viel der Bildschirmbreite der Pet höchstens einnimmt: 100 = nie breiter als ein Bildschirm (bei breiten Fenstern identisch mit px); 30–40 macht ihn auf dem Handy deutlich kleiner, ohne den Desktop zu verändern. Wird beim Laden einmal berechnet; nach Größenänderung neu laden.',
@@ -58,6 +58,8 @@ export const de: Record<Key, string> = {
   displayHint: 'Ein = im Browser und auf dem Desktop sichtbar; aus = überall ausgeblendet. Keine Seite zu wählen: Desktop zeigt das Desktop-Pet, der Browser das Web-Pet.',
   'display.both': 'Sichtbar',
   'display.none': 'Ausgeblendet',
+  visibilityOn: 'Pet wird gerade angezeigt',
+  visibilityOff: 'Pet ist derzeit ausgeblendet',
   cornerLabel: 'Position',
   'corner.top-left': 'Oben links',
   'corner.top-right': 'Oben rechts',
@@ -68,6 +70,8 @@ export const de: Record<Key, string> = {
   save: 'Speichern',
   saveHotkey: 'Ctrl+S / Cmd+S',
   sync: 'Synchronisieren',
+  resetPosition: 'Position zurücksetzen',
+  resetPositionHint: 'Pet zurück in die Standardecke unten rechts bringen und gezogene Positionen löschen',
   confirmSync:
     'Wirklich synchronisieren? Die mitgelieferte Standardkonfiguration (alle Felder + Kommentare) überschreibt die Benutzerkonfiguration; Ihre aktuellen Anpassungen gehen verloren.',
   corruptTitle: 'Benutzerkonfiguration beschädigt – nicht gespeichert',
@@ -85,7 +89,7 @@ export const de: Record<Key, string> = {
   logFile: 'Protokolldatei (für die Fehlersuche; kann geleert werden)',
   logFileNote:
     'Die Desktop-Version hat keine Konsole, daher gehen alle Laufzeitprotokolle des Plugins (Start, Absturz/Neustart des Desktop-Pets, Fehler und Warnungen) in diese eine Datei; bitte bei Problemmeldungen anhängen. Maximal 1 MB pro Datei, danach bleiben nur die letzten 512 KB erhalten.',
-  saved: 'Gespeichert – die Pets gelten sofort.',
+  saved: 'Automatisch gespeichert – die Pets gelten sofort.',
   loadError: 'Konfiguration konnte nicht geladen werden',
   saveError:
     'Konfiguration konnte nicht gespeichert werden. Bitte Serververbindung, Schreibrechte im Konfigurationsverzeichnis und Serverprotokoll prüfen.',
@@ -118,7 +122,7 @@ export const de: Record<Key, string> = {
     'Von Zeitplan-Aufgaben gestartete Runden bleiben völlig stumm: kein Arbeitsstatus, keine Sprachausgabe, keine Benachrichtigungen. Eigene Nachrichten sind nicht betroffen. Standardmäßig aus.',
   clickSoundToggle: 'Klick-Sound',
   clickSoundToggleHint:
-    'Beim Klick auf ein Pet ertönt der integrierte Klick-Sound (assets/sound/click-duck.wav, Lautstärke 0.5); Klicks innerhalb von 100 ms werden nur einmal abgespielt, auch bei mehreren Pets überlagert sich nichts. Aus = völlig stumm. Wird beim „Speichern" in die Benutzerkonfiguration geschrieben.',
+    'Beim Klick auf ein Pet ertönt der integrierte Klick-Sound (assets/sound/click-duck.wav, Lautstärke 0.5); Klicks innerhalb von 100 ms werden nur einmal abgespielt, auch bei mehreren Pets überlagert sich nichts. Aus = völlig stumm. Änderungen werden automatisch gespeichert.',
   confineToggle: 'Auf aktuellen Bildschirm begrenzen',
   confineToggleHint:
     'Mehrere Monitore: Wenn an, bleibt das Pet auf dem Bildschirm, auf dem es sich gerade befindet – ein geworfenes Pet prallt nur innerhalb des Bildschirms ab, auf dem es losgelassen wurde (Bildschirmfugen wirken als Wände, es fliegt nicht zum Nachbarmonitor), und autonomes Umherlaufen bleibt auf dem aktuellen Bildschirm (ein Schritt über die Fuge wird einfach verworfen). Aus = Überqueren der Bildschirme wie gewohnt. Nur Desktop-Modus – das Browser-Overlay bleibt ohnehin im Viewport.',
@@ -178,7 +182,7 @@ export const de: Record<Key, string> = {
   invalidPhysics: 'Bitte Physikwerte prüfen: Schwerkraft / Bodenreibung ≥ 0, Elastizität 0–1, Wurfkraft > 0.',
   fontTitle: 'Aussehen & Schrift',
   fontHint:
-    'Die Schriftart gilt für alle Texte, die derzeit die Candy-Schrift nutzen: Pet-Blase, Hover-Tooltip, Chat-Fenster, Score-Popup; die Schriftgröße gilt nur für Pet-Blase und Hover-Tooltip (Chat- und Score-Popup behalten ihre Größe). Globaler Standard für alle Pets (ein Pet-Pack kann ihn in seiner Art-Datei überschreiben); wird beim „Speichern" in die Benutzerkonfiguration geschrieben – im Browser sofort wirksam, im Desktop-Modus, sobald das Speichern die Pet-Fenster neu lädt.',
+    'Die Schriftart gilt für alle Texte, die derzeit die Candy-Schrift nutzen: Pet-Blase, Hover-Tooltip, Chat-Fenster, Score-Popup; die Schriftgröße gilt nur für Pet-Blase und Hover-Tooltip (Chat- und Score-Popup behalten ihre Größe). Globaler Standard für alle Pets (ein Pet-Pack kann ihn in seiner Art-Datei überschreiben); Änderungen werden automatisch gespeichert und gelten sofort.',
   fontFamilyLabel: 'Schriftart',
   fontFamilyHint:
     '„Candy (integriert)" wird mit dem Plugin geliefert; die übrigen sind Systemschriften. Fehlt eine Schrift auf diesem Rechner, greift die nächste im Stapel (nie leer, kein Fehler).',

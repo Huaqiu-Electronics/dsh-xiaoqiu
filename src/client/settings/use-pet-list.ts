@@ -6,6 +6,7 @@
  * 列表初值来自容器拍平的成品，加载完成前先显示它；删除要确认，所以只发「请求删除」。
  * @module dsh-pet/src/client/settings/use-pet-list
  */
+import { DEFAULT_PET_ID } from '../../shared/config.ts';
 import type { Pet } from '../../shared/types.ts';
 import type { ConfigEntry, PackWrite } from './config/index.ts';
 import { diffPackWrites } from './config/index.ts';
@@ -58,6 +59,10 @@ export function petKinds(pets: readonly Pet[]): PetKind[] {
 export function mainPetsOf(pets: readonly Pet[]): Pet[] {
   return pets.filter((pet) => (pet.assetRoot ?? 'main') === 'main');
 }
+
+/** 默认宠物（小秋）不可删除：它属于内置条目，删掉后宿主会退回默认实例。 */
+export const isDefaultPet = (pet: Pet): boolean =>
+  pet.id === DEFAULT_PET_ID && (pet.assetRoot ?? 'main') === 'main';
 
 /** 宠物列表状态与操作。 */
 export interface PetList {
@@ -143,6 +148,7 @@ export function usePetList(
   };
 
   const remove = (): void => {
+    if (currentIsDefault()) return;
     const list = pets.filter((pet) => pet.id !== selId);
     setPets(list);
     // 选中项必须留在当前种类：跨到别的种类会让种类条与下方表单指向不同条目。
@@ -172,8 +178,9 @@ export function usePetList(
   };
 
   const current = pets.find((pet) => pet.id === selId);
+  const currentIsDefault = (): boolean => current !== undefined && isDefaultPet(current);
   const requestRemove = (): void => {
-    if (!current) return;
+    if (!current || currentIsDefault()) return;
     const entry = current.assetRoot ?? 'main';
     const groupSize = pets.filter((pet) => (pet.assetRoot ?? 'main') === entry).length;
     // 每种至少留一只：删到 0 会被宿主按非法拒绝，也会让该种类退回默认宠物列表。

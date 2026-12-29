@@ -27,11 +27,13 @@ export async function handleAssetsRoutes(deps: PetRouteDeps, input: RouteInput):
   // font / pic 是扁平的 /<scope>/<file>，只有 thumb 是 /<scope>/<petId>/<file>：先拆 scope 再各自拆剩余段。
   const [scope, ...restParts] = rest.split('/');
 
-  // 插件 logo / 宠物头像：/logo → 包内 assets/logo.png。只放行这一个文件——不把 assets 根开放成静态目录
-  // （同目录还有 config.jsonc）。对话面板拿它当宠物头像。
-  // 带 ?root=<素材根> 时先找该宠物的自定义头像（pet/<素材根>-avatar.<ext>），没有就回退包内 logo：
+  // 宠物默认头像：/logo → 包内 assets/main-character.png（小秋全身立绘）。
+  // 只放行这一个文件——不把 assets 根开放成静态目录（同目录还有 config.jsonc）。
+  // 设置页头像、对话面板头像、通知图标共用这个地址；托盘与窗口图标仍用只裁头部的
+  // 56×56 assets/logo.png——缩到任务栏时全身图看不清脸。
+  // 带 ?root=<素材根> 时先找该宠物的自定义头像（pet/<素材根>-avatar.<ext>），没有就回退全身立绘：
   // 「没上传过」与「上传后又删掉」都由这一处兜底，前端不必区分。
-  // main 不查自定义文件：pet/ 只归 pet pack，内置条目永远用包内 logo。
+  // main 不查自定义文件：pet/ 只归 pet pack，内置条目永远用包内全身立绘。
   // 参数叫 root 而不是 pet：这里要的是素材根（目录前缀），不是 pets[].id。
   if (scope === 'logo') {
     if (restParts.length > 0) return { kind: 'text', status: 400, body: 'dsh-pet: expected /dsh-pet-7340/logo' };
@@ -42,9 +44,9 @@ export async function handleAssetsRoutes(deps: PetRouteDeps, input: RouteInput):
       const own = petAvatarFile(petConfigDir, assetRoot);
       if (own !== undefined) return { kind: 'file', file: own.file, contentType: own.contentType };
     }
-    const logo = resolveExisting(join(PACKAGE_ROOT, 'assets'), 'logo.png');
-    if (logo === undefined) return { kind: 'text', status: 404, body: 'dsh-pet: logo not found' };
-    return { kind: 'file', file: logo, contentType: MIME['.png'] ?? 'image/png' };
+    const avatar = resolveExisting(join(PACKAGE_ROOT, 'assets'), 'main-character.png');
+    if (avatar === undefined) return { kind: 'text', status: 404, body: 'dsh-pet: default avatar not found' };
+    return { kind: 'file', file: avatar, contentType: MIME['.png'] ?? 'image/png' };
   }
 
   if (scope === 'font') {
