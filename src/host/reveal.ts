@@ -10,7 +10,7 @@
  * 自己的协议，写错就会唤醒别人。
  * @module dsh-pet/src/host/reveal
  */
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { win32 } from 'node:path';
 import { isDesktopHost } from './host-shape.ts';
 
@@ -27,6 +27,81 @@ export interface RevealLogger {
 /** 唤起 URL：协议只表示「把主窗口叫回前台」，不带其它参数。 */
 export function revealUrl(scheme: string): string {
   return `${scheme}://open`;
+}
+
+/** 自动探测候选：Huaqiu 定制宿主与标准 DSH 宿主。 */
+const REVEAL_SCHEME_CANDIDATES = ['huaqiu', 'dsh'] as const;
+
+/** 协议探测：返回该协议 `shell\open\command` 的原始值；未注册返回 undefined。 */
+export type SchemeProbe = (scheme: string) => string | undefined;
+
+/** 从 `shell\open\command` 的值里剥出 exe 路径（可能带引号和 `%1` 参数）。 */
+export function commandExe(command: string | undefined): string | undefined {
+  if (command === undefined) return undefined;
+  const trimmed = command.trim();
+  if (trimmed.startsWith('"')) return trimmed.slice(1).split('"')[0] || undefined;
+  return trimmed.split(/\s+/)[0] || undefined;
+}
+
+/** 同一 exe：Windows 路径大小写不敏感、斜杠归一。 */
+function sameExe(a: string | undefined, b: string | undefined): boolean {
+  if (a === undefined || b === undefined) return false;
+  const norm = (p: string): string => p.replace(/\//g, '\\').toLowerCase();
+  return norm(a) === norm(b);
+}
+
+/**
+ * 解析最终协议名：用户显式配置优先；否则按系统已注册协议自动适配。
+ *
+ * 两个协议都注册时优先与当前宿主 exe 一致的那个，避免定制版与标准 DSH 同装时唤错应用；
+ * 注册表不可读时按当前宿主 exe 名兜底（`huaqiu` → huaqiu），其余回退 `dsh`。
+ *
+ * @param configured - 用户显式配置的协议名（不能传内置默认值）。
+ * @param probe - 系统协议探测函数。
+ * @param currentExe - 当前宿主 exe 路径，缺省取 `process.execPath`。
+ * @returns 要打开的协议名。
+ */
+export function resolveRevealScheme(
+  configured: string | undefined,
+  probe: SchemeProbe,
+  currentExe = process.execPath,
+): string {
+  if (configured) return configured;
+  const registered: { scheme: string; exe: string }[] = [];
+  for (const scheme of REVEAL_SCHEME_CANDIDATES) {
+    const exe = commandExe(probe(scheme));
+    if (exe !== undefined) registered.push({ scheme, exe });
+  }
+  const own = registered.find((item) => sameExe(item.exe, currentExe));
+  if (own !== undefined) return own.scheme;
+  if (registered.length > 0) return registered[0].scheme;
+  // 注册表查不到（安全策略禁用 reg.exe / 首次安装未注册）时看宿主自身：
+  // Huaqiu 定制版 exe 名带 huaqiu，用它的协议；其余仍回退标准 dsh。
+  return /huaqiu/i.test(win32.basename(currentExe)) ? 'huaqiu' : 'dsh';
+}
+
+/**
+ * Windows 用 reg.exe 查 `HKCR\<scheme>\shell\open\command`：HKCR 是 HKCU/HKLM 的合并视图，
+ * 既有用户级注册也能查到；只认 `REG_SZ` / `REG_EXPAND_SZ` 行，不依赖系统语言的「默认」字样。
+ */
+const win32SchemeProbe: SchemeProbe = (scheme) => {
+  try {
+    const systemRoot = process.env.SystemRoot || process.env.WINDIR || 'C:\\Windows';
+    const out = execFileSync(
+      win32.join(systemRoot, 'System32', 'reg.exe'),
+      ['query', `HKCR\\${scheme}\\shell\\open\\command`, '/ve'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true },
+    );
+    const line = out.split(/\r?\n/).find((l) => /REG_(?:SZ|EXPAND_SZ)/.test(l));
+    return line?.replace(/^.*?REG_(?:SZ|EXPAND_SZ)\s+/, '').trim();
+  } catch {
+    return undefined;
+  }
+};
+
+/** 按平台取探测函数；非 Windows 没有统一协议注册表接口，回退默认 `dsh`。 */
+export function defaultSchemeProbe(platform: NodeJS.Platform = process.platform): SchemeProbe {
+  return platform === 'win32' ? win32SchemeProbe : () => undefined;
 }
 
 /**
@@ -122,13 +197,14 @@ export function spawnOpener(spec: { command: string; args: string[] }, logger?: 
 /**
  * 把桌面宿主主窗口叫回前台。
  *
- * @param scheme - 唤起协议名（配置 `revealScheme`）；缺省时按 `dsh` 处理，不留「不唤起」的空档。
+ * @param scheme - 用户显式配置的唤起协议名；缺省时按系统已注册协议自动探测，不留「不唤起」的空档。
  * @param logger - 可选日志出口；只记结论，不刷屏。
  * @returns 唤起结论；非桌面宿主直接给 `not-desktop`，不 spawn 任何进程。
  */
 export async function revealDesktopWindow(scheme: string | undefined, logger?: RevealLogger): Promise<RevealOutcome> {
   if (!isDesktopHost()) return { revealed: false, reason: 'not-desktop' };
-  const outcome = await spawnOpener(revealCommand(process.platform, scheme || 'dsh'), logger);
-  if (outcome.revealed) logger?.info?.(`[dsh-pet] 唤起桌面窗口：ok（${outcome.command}）`);
+  const resolved = resolveRevealScheme(scheme, defaultSchemeProbe());
+  const outcome = await spawnOpener(revealCommand(process.platform, resolved), logger);
+  if (outcome.revealed) logger?.info?.(`[dsh-pet] 唤起桌面窗口：ok（${outcome.command}，协议 ${resolved}）`);
   return outcome;
 }

@@ -6,9 +6,15 @@
  */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
+  commandExe,
+  defaultSchemeProbe,
   openerEnv,
   openerSpawnOptions,
+  resolveRevealScheme,
   revealCommand,
   revealDesktopWindow,
   revealUrl,
@@ -103,6 +109,55 @@ describe('spawnOpener —— 只看 spawn 事件', () => {
   });
 });
 
+describe('协议自动探测 —— 兼容 Huaqiu 定制版与标准 DSH', () => {
+  test('commandExe 剥出 exe 路径，兼容引号、参数与空值', () => {
+    assert.equal(commandExe('"C:\\Program Files\\Huaqiu\\App.exe" "%1"'), 'C:\\Program Files\\Huaqiu\\App.exe');
+    assert.equal(commandExe('/usr/bin/dsh %1'), '/usr/bin/dsh');
+    assert.equal(commandExe('  '), undefined);
+    assert.equal(commandExe(undefined), undefined);
+  });
+
+  test('用户显式配置优先，不做探测', () => {
+    let called = false;
+    assert.equal(
+      resolveRevealScheme('lobsterai', () => {
+        called = true;
+        return undefined;
+      }),
+      'lobsterai',
+    );
+    assert.equal(called, false);
+  });
+
+  test('未配置时按系统已注册协议选：只注册 huaqiu / 只注册 dsh / 都没注册', () => {
+    assert.equal(resolveRevealScheme(undefined, (s) => (s === 'huaqiu' ? '"C:\\Huaqiu.exe" "%1"' : undefined)), 'huaqiu');
+    assert.equal(resolveRevealScheme(undefined, (s) => (s === 'dsh' ? '"C:\\Dsh.exe" "%1"' : undefined)), 'dsh');
+    assert.equal(resolveRevealScheme(undefined, () => undefined), 'dsh');
+  });
+
+  test('两个都注册时优先与当前宿主 exe 一致的协议（Windows 大小写/斜杠不敏感）', () => {
+    const probe = (s: string): string | undefined =>
+      s === 'huaqiu' ? '"C:\\Apps\\Huaqiu.exe" "%1"' : '"C:\\Apps\\Dsh.exe" "%1"';
+    assert.equal(resolveRevealScheme(undefined, probe, 'c:/apps/huaqiu.exe'), 'huaqiu');
+    assert.equal(resolveRevealScheme(undefined, probe, 'C:\\Apps\\DSH.EXE'), 'dsh');
+    assert.equal(resolveRevealScheme(undefined, probe, 'C:\\Other\\Host.exe'), 'huaqiu');
+  });
+
+  test('注册表不可读时按宿主 exe 名兜底：Huaqiu 定制版选 huaqiu，其余 dsh', () => {
+    assert.equal(
+      resolveRevealScheme(undefined, () => undefined, 'C:\\Apps\\Huaqiu Electronic Design Agent Platform.exe'),
+      'huaqiu',
+    );
+    assert.equal(resolveRevealScheme(undefined, () => undefined, 'C:\\Apps\\dsh.exe'), 'dsh');
+  });
+
+  test('非 Windows 探测函数一律回退 undefined', () => {
+    const probe = defaultSchemeProbe('linux');
+    assert.equal(probe('huaqiu'), undefined);
+    assert.equal(probe('dsh'), undefined);
+  });
+});
+
 describe('revealDesktopWindow —— 非桌面宿主不 spawn', () => {
   test('dsh web 直接给 not-desktop', async () => {
     const outcome = await revealDesktopWindow(undefined);
@@ -143,5 +198,22 @@ describe('POST /reveal —— 路由契约', () => {
     const result = await handleRevealRoutes(deps, input('reveal', 'POST'));
     assert.equal(result?.kind, 'json');
     if (result?.kind === 'json') assert.equal(result.status, 200);
+  });
+
+  test('用户显式写了 revealScheme 时照常回 200', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-pet-reveal-'));
+    try {
+      const userFile = join(dir, 'main-config.jsonc');
+      writeFileSync(userFile, '{"revealScheme":"huaqiu"}', 'utf8');
+      const deps = {
+        log: recordingLogger().logger,
+        configPaths: { userFile, defaultFile: join(dir, 'missing.jsonc'), petDir: join(dir, 'pet') },
+      } as unknown as PetRouteDeps;
+      const result = await handleRevealRoutes(deps, input('reveal', 'POST'));
+      assert.equal(result?.kind, 'json');
+      if (result?.kind === 'json') assert.equal(result.status, 200);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

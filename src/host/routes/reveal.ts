@@ -10,22 +10,25 @@
  */
 import type { PetRouteDeps, RouteInput } from './types.ts';
 import type { RouteResult } from '../http.ts';
-import { readAllConfig } from '../config.ts';
+import { readUserConfig } from '../config.ts';
 import { revealDesktopWindow } from '../reveal.ts';
 import { methodNotAllowed, okResult } from './result.ts';
 
 /**
- * 唤起协议名：成品配置的 `main.revealScheme` 是唯一真源。
+ * 唤起协议名：只取用户在 main-config.jsonc 里显式写的那一份。
+ *
+ * 不能读合并后的成品配置——内置默认写死 `dsh`，Huaqiu 定制版没显式配置时会拿它去唤起
+ * 未注册的 `dsh://open`。返回 undefined 时由唤起侧按系统已注册协议自动探测。
  *
  * @param deps - 路由依赖（用到配置路径）。
- * @returns 协议名；配置读不出来时给 undefined，由唤起侧按缺省处理。
+ * @returns 用户显式配置的协议名；没有配置或读不出来时给 undefined。
  */
 function revealSchemeOf(deps: PetRouteDeps): string | undefined {
   try {
-    const scheme = readAllConfig(deps.configPaths).main?.revealScheme;
-    return typeof scheme === 'string' ? scheme : undefined;
+    const scheme = readUserConfig(deps.configPaths)?.revealScheme;
+    return typeof scheme === 'string' && scheme !== '' ? scheme : undefined;
   } catch {
-    // 配置读取失败＝安装损坏；唤起仍按缺省协议走，不把一次读盘故障变成 POST 失败。
+    // 配置读取失败＝安装损坏；唤起仍按自动探测走，不把一次读盘故障变成 POST 失败。
     return undefined;
   }
 }
