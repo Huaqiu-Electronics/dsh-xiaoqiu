@@ -15,7 +15,7 @@ const { decideWindowIgnore } = require('../pointer-target.js');
  * @param deps.ipcMain - Electron ipcMain。
  * @param deps.petWindows - 窗口能力（state 与方法）。
  * @param deps.shell - Electron shell（打开站点）。
- * @param deps.openTarget - 菜单首项的去向：只有 web 形态在打开站点后补一次浏览器激活；桌面形态的唤窗口不经主进程（见 host/reveal.ts）。
+ * @param deps.openTarget - 菜单首项的去向：只有 web 形态在打开站点后补一次浏览器激活；desktop 形态的唤窗口由渲染端直接请求宿主 POST /reveal（见 host/reveal.ts）。
  * @param deps.petRoute - 宠物路由前缀。
  */
 function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
@@ -128,8 +128,9 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
     petWindows.syncWindowShape?.(win);
   });
 
-  // 菜单首项里的「打开网站」：交给系统默认浏览器（等效网页里 Ctrl+点击链接），不建专属窗口——
+  // 菜单里的「打开网站」：交给系统默认浏览器（等效网页里 Ctrl+点击链接），不建专属窗口——
   // 宠物窗口是透明小窗，不该承载常规网页浏览。URL 由渲染端从 configUrl 推导。
+  // 桌面形态的唤回主窗口不走这里：渲染端直接 POST 宿主 /reveal（协议名由宿主自动探测）。
   const openSite = (url) => {
     // 宿主注入的已鉴权站点 URL（含本进程启动令牌）：DSH 只在 GET / 接受它并换发浏览器 Cookie，
     // 裸 origin 在默认浏览器里必然 401。令牌等价登录态，只在与目标同 origin 时启用，
@@ -148,30 +149,10 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
     });
   };
 
-  // 应用自注册的协议：已运行时把主窗口提到前台，未运行则直接把应用拉起来。
-  // 只有 desktop 形态能发——协议是系统级注册的，dsh web 形态下发它会把桌面版 DSH 拉起来。
-  // 协议名由渲染端随 IPC 传来（成品配置的 main.revealScheme）：helper 主进程不读盘、也不裸 HTTP
-  // 拉配置——DSH 的访问闸门只放行带令牌的请求。
-  const focusDesktopApp = (scheme) => {
-    const name = typeof scheme === 'string' && scheme ? scheme : '';
-    if (!name) return Promise.reject(new Error('revealScheme missing'));
-    return shell.openExternal(name + '://open');
-  };
-
-  // 去向由宿主形态决定：desktop 把主窗口叫回前台，比 spawn 宿主 exe 干净；site 则是原行为：
-  // 系统默认浏览器打开站点。
+  // 去向由宿主形态决定：web/standalone 用系统默认浏览器打开站点。
   ipcMain.on('pet:open-site', (event, payload) => {
     const url = payload && typeof payload === 'object' ? String(payload.url || '') : '';
     if (!/^https?:[/][/]/.test(url)) return;
-    if (openTarget === 'desktop') {
-      const scheme = payload && typeof payload === 'object' ? payload.scheme : undefined;
-      // 协议未注册（绿色版 / 注册表被清）时回落成打开站点，至少不是"点了没反应"
-      focusDesktopApp(scheme).catch((error) => {
-        console.error('[dsh-pet-desktop-helper] open reveal protocol failed, falling back to site:', error);
-        openSite(url);
-      });
-      return;
-    }
     openSite(url);
     // 浏览器把新标签建出来之前激活，会被它随后自己的窗口操作盖回去：等一拍再叫前台。
     // 只对 web 形态做——standalone 打开的是本机设置页，语义不是「回到 DSH 站点」。
@@ -180,15 +161,6 @@ function registerIpc({ ipcMain, petWindows, shell, openTarget, petRoute }) {
         void activateLinuxBrowser();
       }, 250);
     }
-  });
-
-  // 只叫窗口、不改去向：被别的窗口挡住时把主窗口提到前台。
-  ipcMain.on('pet:focus-host', (event, payload) => {
-    if (openTarget !== 'desktop') return;
-    const scheme = payload && typeof payload === 'object' ? payload.scheme : undefined;
-    focusDesktopApp(scheme).catch((error) => {
-      console.warn('[dsh-pet-desktop-helper] focus host failed:', error && error.message);
-    });
   });
 }
 

@@ -77,7 +77,7 @@
     "dev:subpath": "node scripts/dev/subpath-proxy.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "test": "node --experimental-strip-types --import ./scripts/test-register.mjs --test \"src/**/*.test.ts\"",
-    "test:scripts": "node --test scripts/tests/autostart.test.mjs scripts/tests/flight-broadcast.test.mjs scripts/tests/linux-activate.test.mjs scripts/tests/packaged-dpi-probe-entry.test.mjs scripts/tests/range.test.mjs scripts/tests/user-data.test.mjs scripts/tests/x11-pointer.test.mjs scripts/tests/x11-taskbar.test.mjs",
+    "test:scripts": "node --test scripts/tests/autostart.test.mjs scripts/tests/flight-broadcast.test.mjs scripts/tests/helper-reveal.test.mjs scripts/tests/linux-activate.test.mjs scripts/tests/packaged-dpi-probe-entry.test.mjs scripts/tests/range.test.mjs scripts/tests/user-data.test.mjs scripts/tests/x11-pointer.test.mjs scripts/tests/x11-taskbar.test.mjs",
     "types": "node scripts/gen-types.mjs",
     "prepack": "pnpm build && pnpm check:prebuild"
   },

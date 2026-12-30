@@ -52,9 +52,6 @@ async function loadConfig() {
     nameTooltipEnabled: (merged && merged.main && merged.main.nameTooltipEnabled) !== false,
     // 字体（全局一份，合并器已填内置默认）：字体族在此注入全局变量，字号由每只宠物按自己的尺寸算
     font: (merged && merged.main && merged.main.font) || S.DEFAULT_FONT,
-    // 唤窗口用的协议名（全局一份，只读 main 条目）：点「打开软件」/ 工作气泡时随 IPC 交给主进程。
-    // 缺键传空串，由主进程按空值回落成打开站点——这里不复制默认协议名。
-    revealScheme: (merged && merged.main && merged.main.revealScheme) || '',
   };
 }
 
