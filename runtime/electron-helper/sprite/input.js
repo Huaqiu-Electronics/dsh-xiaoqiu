@@ -337,8 +337,9 @@ Object.assign(PetSprite.prototype, {
       this.stopThrow();
       this.stopMove();
       // 与菜单首项同一条分派：桌面形态叫回宿主主窗口，其余形态打开已鉴权地址。
+      // 叫窗口由宿主 POST /reveal 统一处理（协议名自动探测），不再由 helper 自己拼协议。
       if (S.chooseOpenAction(OPEN_TARGET) === 'reveal') {
-        if (window.petBridge) window.petBridge.focusDshHost(config.revealScheme);
+        void S.revealHost(BASE);
       } else if (window.petBridge) window.petBridge.openDshSite(ORIGIN);
       return;
     }
