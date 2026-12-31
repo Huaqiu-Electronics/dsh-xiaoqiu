@@ -1,0 +1,36 @@
+{
+  "sprite": {
+    "image": "cat-atlas.png",
+    "columns": 12,
+    "rows": 15,
+    "frameWidth": 160,
+    "frameHeight": 160,
+    "scale": 0.6,
+    "fps": 8,
+    "frames": {
+      "idle": 0,
+      "look": 1,
+      "work": 9,
+      "wait": 10,
+      "pat": 11,
+      "jump": 12,
+      "drag": 13,
+      "sleep": 14
+    }
+  },
+  "pets": [
+    {
+      "name": "小橘",
+      "id": "cat",
+      "size": 462,
+      "workStatusEnabled": true,
+      "fixedEnabled": false,
+      "display": "both",
+      "position": {
+        "corner": "bottom-right",
+        "marginX": 24,
+        "marginY": 0
+      }
+    }
+  ]
+}

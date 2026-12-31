@@ -467,6 +467,14 @@ var PetShared = (function(exports) {
 	// src/shared/config.ts
 	/** 显示开关白名单：两态就够——桌面进程跑着就显示桌面宠物，浏览器打开网页就显示网页宠物。 */
 	const PET_DISPLAYS = ["both", "none"];
+	/** 默认宠物（小秋）的 id：内置条目自带，设置页不允许删除。 */
+	const DEFAULT_PET_ID = "main";
+	/** 默认位置：右下角，距右边 24px、贴底。 */
+	const DEFAULT_POSITION = {
+		corner: "bottom-right",
+		marginX: 24,
+		marginY: 0
+	};
 	/** 老配置（web / desktop / 缺失）一律当作显示：这两个值只表达"只在一端出现"，
 	*  在自动检测的模型下等价于显示；只有显式写 none 才是隐藏。 */
 	const normalizeDisplay = (value) => value === "none" ? "none" : "both";
@@ -3274,7 +3282,9 @@ var PetShared = (function(exports) {
 	exports.CANVAS_H = CANVAS_H;
 	exports.DEAD_ZONE_SPEED = DEAD_ZONE_SPEED;
 	exports.DEFAULT_FONT = DEFAULT_FONT;
+	exports.DEFAULT_PET_ID = DEFAULT_PET_ID;
 	exports.DEFAULT_PHYSICS = DEFAULT_PHYSICS;
+	exports.DEFAULT_POSITION = DEFAULT_POSITION;
 	exports.DEFAULT_THROW_POWER = DEFAULT_THROW_POWER;
 	exports.DRAG_THRESHOLD = DRAG_THRESHOLD;
 	exports.FEET_Y = FEET_Y;
