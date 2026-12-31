@@ -11,7 +11,7 @@ import type { FunctionComponent } from 'react';
 import type { Pet } from '../../shared/types.ts';
 import type { SettingsRuntime } from './runtime.ts';
 import { makeUiKit } from './ui.ts';
-import { makePetAvatarCell, makePetIdentityFields, makePetVisibilityBar, type PetPatch } from './pet-card-parts.ts';
+import { makePetAvatarCell, makePetIdentityFields, makePetVisibilityBar, makePetActiveBar, type PetPatch } from './pet-card-parts.ts';
 
 /** 宠物卡的全部输入。 */
 export interface PetCardProps {
@@ -19,6 +19,10 @@ export interface PetCardProps {
   pet: Pet | null;
   /** 表单是否禁用（配置还没加载好）。 */
   busy: boolean;
+  /** 当前真正在桌面展示的宠物 id（main 顶层 activePetId）；缺省 "main"。 */
+  activePetId: string;
+  /** 把展示角色切到本宠物（改动后由外壳自动保存并实时重建桌面窗口）。 */
+  onSetActive: (id: string) => void;
   /** 头像预览地址（已带破缓存版本号）；没上传过时宿主回的是小秋全身立绘。 */
   avatarSrc: string;
   /** 头像正在上传：遮罩常显且文件框禁用。 */
@@ -43,6 +47,7 @@ export function makePetCard(rt: SettingsRuntime): FunctionComponent<PetCardProps
   // 部件工厂在装配时各调一次：组件类型跨渲染稳定，卡片重渲染不会重建它们。
   const AvatarCell = makePetAvatarCell(rt);
   const VisibilityBar = makePetVisibilityBar(rt);
+  const ActiveBar = makePetActiveBar(rt);
   const IdentityFields = makePetIdentityFields(rt);
 
   return function PetCard(props: PetCardProps) {
@@ -75,6 +80,14 @@ export function makePetCard(rt: SettingsRuntime): FunctionComponent<PetCardProps
 
         // 显示 / 隐藏单独成醒目一条，放在卡片最上面，一眼可见、一键切换。
         h(VisibilityBar, { pet, busy, onChange: props.onChange }),
+
+        // 设为展示：多角色一次只展示一只；当前展示者亮绿灯，其余给「设为展示」按钮。
+        h(ActiveBar, {
+          petId: pet.id,
+          activePetId: props.activePetId,
+          busy,
+          onSetActive: () => props.onSetActive(pet.id),
+        }),
 
         // 顶部一行：头像作左列，右侧是名字 / 大小两格。
         h('div', {

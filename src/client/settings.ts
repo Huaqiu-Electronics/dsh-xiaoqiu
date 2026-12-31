@@ -121,6 +121,9 @@ export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ c
     const [confineScreen, setConfineScreen] = useState(false);
     // 系统托盘开关（全局）：改动后自动保存；宿主半侧据此决定建不建托盘、没桌面宠物时还值不值得常驻 Helper。
     const [trayEnabled, setTrayEnabled] = useState(true);
+    // 当前展示的宠物 id（多角色单选）：一次只展示一只；改动即自动保存并实时重建桌面窗口。
+    // 缺省 "main" = 大白；用户初次未设置时回落这一项。空串 = 回落 main 第一只实例。
+    const [activePetId, setActivePetId] = useState('main');
     // 物理参数（全局）：只改本地状态，改动后自动保存；初值仅占位，成品加载成功后才允许编辑与保存。
     const [physics, setPhysics] = useState<PhysicsParams>({ ...DEFAULT_PHYSICS });
     // 字体（全局默认）：与 physics 同一套语义；初值仅占位，成品加载成功后才允许编辑与保存。
@@ -148,6 +151,7 @@ export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ c
         if (patch.menu !== undefined) setMenu(patch.menu);
         if (patch.confineToScreen !== undefined) setConfineScreen(patch.confineToScreen);
         if (patch.trayEnabled !== undefined) setTrayEnabled(patch.trayEnabled);
+        if (patch.activePetId !== undefined) setActivePetId(patch.activePetId);
         if (patch.physics !== undefined) setPhysics(patch.physics);
         if (patch.font !== undefined) setFont(patch.font);
         if (patch.animationWeights !== undefined) setWeights(patch.animationWeights);
@@ -276,6 +280,7 @@ export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ c
         menu,
         confineToScreen: confineScreen,
         trayEnabled,
+        activePetId,
         physics,
         font,
         animationWeights: weights,
@@ -402,6 +407,12 @@ export function makePetConfigSection(rt: SettingsRuntime): FunctionComponent<{ c
           // 内置条目没有这个能力：不传 onAvatar，卡片就只渲染预览。
           ...(avatarEditable ? { onAvatar: uploadAvatar } : {}),
           onChange: updatePet,
+          // 设为展示：写 activePetId 并自动保存（宿主写后会重启 Helper 重建窗口，实时切换）。
+          activePetId,
+          onSetActive: (id: string) => {
+            setActivePetId(id);
+            scheduleAutoSave();
+          },
           ...(cur !== null && !isDefaultPet(cur) ? { onRemove: requestRemove } : {}),
         }),
         h(GlobalCard, {

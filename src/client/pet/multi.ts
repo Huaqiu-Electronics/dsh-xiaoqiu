@@ -113,7 +113,13 @@ export function createPetMulti(
         petBridge.current = flattened;
         // 「添加宠物」模板取 main 条目的 pets[0]。
         petBridge.template = Array.isArray(main.pets) ? ((main.pets as Pet[])[0] ?? undefined) : undefined;
-        setPets(flattened);
+        // 多角色一次只展示一只：按 main.activePetId 选中；缺失或指向不存在的 id 时回落到 main 第一只实例。
+        const activeId = typeof main.activePetId === 'string' && main.activePetId ? main.activePetId : '';
+        let picked = flattened.find((pet) => String(pet.id) === activeId);
+        if (picked === undefined) {
+          picked = flattened.find((pet) => pet.id === 'main' || (pet.assetRoot ?? 'main') === 'main');
+        }
+        setPets(picked === undefined ? [] : [picked]);
       };
       /** 拉取成品聚合：host readAllConfig 的输出，客户端零校验零兜底。 */
       const loadMerged = async (): Promise<Record<string, Record<string, unknown>>> => {

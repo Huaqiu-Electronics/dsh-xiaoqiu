@@ -55,12 +55,33 @@ export function createDesktopPets(deps: DesktopPetsInput) {
     }
   };
 
-  /** 参与桌面窗的宠物（给 helper 的启动参数）；读失败返回空列表。 */
-  const desktopPetList = (): Array<{ id: string; size: number }> => {
+  /** 参与桌面窗的宠物（给 helper 的启动参数）；读失败返回空列表。
+   *  多角色时一次只展示一只：按 main 条目 activePetId 选中；缺失或指向不存在的 id 时
+   *  回落到 main 条目第一只实例（保守降级，不让桌面变空）。
+   *  index 必须是「宠物在 flattenConfigPets 全量列表里的位置」——渲染端按 pets[petIndex] 取实例，
+   *  不能返回数组下标（过滤后只剩一只时数组下标恒为 0，永远取到 main）。 */
+  const desktopPetList = (): Array<{ id: string; size: number; index: number }> => {
     try {
-      return effectivePetList()
-        .filter((pet) => isDisplayed(String(pet.display ?? '')))
-        .map((pet) => ({ id: String(pet.id), size: Number(pet.size) }));
+      const all = effectivePetList();
+      const merged = readAllConfig(configPaths);
+      const activeId =
+        typeof merged.main?.activePetId === 'string' && merged.main.activePetId
+          ? merged.main.activePetId
+          : '';
+      // 选中项：id 命中且桌面可见的那只；命中不到（或被隐藏）时回落 main 第一只可见实例。
+      let pickedIdx = all.findIndex(
+        (pet) => String(pet.id) === activeId && isDisplayed(String(pet.display ?? '')),
+      );
+      if (pickedIdx < 0) {
+        pickedIdx = all.findIndex(
+          (pet) =>
+            (pet.id === 'main' || (pet.assetRoot ?? 'main') === 'main') &&
+            isDisplayed(String(pet.display ?? '')),
+        );
+      }
+      if (pickedIdx < 0) return [];
+      const picked = all[pickedIdx];
+      return [{ id: String(picked.id), size: Number(picked.size), index: pickedIdx }];
     } catch {
       return [];
     }

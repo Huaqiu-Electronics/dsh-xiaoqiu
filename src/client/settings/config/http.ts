@@ -36,6 +36,8 @@ export interface SaveFields {
   menu: readonly string[];
   confineToScreen: boolean;
   trayEnabled: boolean;
+  /** 当前展示的宠物 id（多角色单选）：只在 main 顶层生效，空串 = 回落到 main 第一只实例。 */
+  activePetId: string;
   physics: PhysicsParams;
   font: FontConfig;
   /** 动作频率权重（main 条目）：三项合计 ≤ 100，随机动作是余量。 */
@@ -66,6 +68,7 @@ export function buildSaveBody(fields: SaveFields): Record<string, unknown> {
     menu: fields.menu,
     confineToScreen: fields.confineToScreen,
     trayEnabled: fields.trayEnabled,
+    activePetId: fields.activePetId,
     physics: fields.physics,
     font: fields.font,
     animationWeights: fields.animationWeights,

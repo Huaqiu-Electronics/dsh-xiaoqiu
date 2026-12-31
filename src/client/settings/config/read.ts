@@ -28,6 +28,8 @@ export interface MainConfigPatch {
   menu?: readonly string[];
   confineToScreen?: boolean;
   trayEnabled?: boolean;
+  /** 当前展示的宠物 id（多角色单选）；缺省表示这次响应里没有可信值。 */
+  activePetId?: string;
   /** 物理参数：成品已按「内置默认 ← 用户层」填满，缺子键再用内置默认兜底一次。 */
   physics?: PhysicsParams;
   /** 字体：同物理参数。 */
@@ -61,6 +63,7 @@ export function readMainConfig(merged: MergedConfig): MainConfigPatch | null {
   }
   if (typeof main.confineToScreen === 'boolean') patch.confineToScreen = main.confineToScreen;
   if (typeof main.trayEnabled === 'boolean') patch.trayEnabled = main.trayEnabled;
+  if (typeof main.activePetId === 'string' && main.activePetId) patch.activePetId = main.activePetId;
   if (main.physics && typeof main.physics === 'object') {
     patch.physics = { ...DEFAULT_PHYSICS, ...(main.physics as PhysicsParams) };
   }

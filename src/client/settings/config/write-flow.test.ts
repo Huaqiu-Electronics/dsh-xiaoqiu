@@ -44,6 +44,7 @@ function fields(physics: PhysicsParams = BASE_PHYSICS): SaveFields {
     menu: [],
     confineToScreen: true,
     trayEnabled: true,
+    activePetId: 'main',
     physics,
     font: DEFAULT_FONT,
     animationWeights: DEFAULT_WEIGHTS,

@@ -146,6 +146,66 @@ export function makePetVisibilityBar(rt: SettingsRuntime) {
   };
 }
 
+/** 「设为展示」状态条的输入。 */
+export interface PetActiveBarProps {
+  /** 当前选中的宠物 id。 */
+  readonly petId: string;
+  /** 当前真正在桌面展示的宠物 id（main 顶层 activePetId）。 */
+  readonly activePetId: string;
+  /** 保存中或配置未就绪：按钮禁用。 */
+  readonly busy: boolean;
+  /** 把展示角色切到本宠物（改动后由外壳自动保存并实时重建桌面窗口）。 */
+  readonly onSetActive: () => void;
+}
+
+/**
+ * 造「设为展示」状态条：多角色一次只展示一只。
+ * 当前展示者显示「正在展示」绿色灯条；其余角色显示一个「设为展示」按钮，点即切换。
+ * 与「显示 / 隐藏」条并列：那条控制本宠物是否参与，这条控制多只里到底展示谁。
+ *
+ * @param rt - 注入的 react 能力与翻译。
+ * @returns 设为展示状态条组件。
+ */
+export function makePetActiveBar(rt: SettingsRuntime) {
+  const { h, t } = rt;
+  return function PetActiveBar(props: PetActiveBarProps) {
+    const isActive = props.petId === props.activePetId;
+    return h('div', {
+      className: 'dsh-pet-cfg__visibility' + (isActive ? ' is-shown' : ' is-hidden'),
+      children: [
+        h('div', {
+          key: 'info',
+          className: 'dsh-pet-cfg__visInfo',
+          children: [
+            h('span', { key: 'dot', className: 'dsh-pet-cfg__visDot', 'aria-hidden': 'true' }),
+            h('div', {
+              key: 'text',
+              className: 'dsh-pet-cfg__visText',
+              children: [
+                h('strong', { key: 'title', children: t('activePetLabel') }),
+                h('span', {
+                  key: 'state',
+                  children: isActive ? t('activePetOn') : t('activePetOff'),
+                }),
+              ],
+            }),
+          ],
+        }),
+        isActive
+          ? null
+          : h('button', {
+              key: 'set',
+              type: 'button',
+              disabled: props.busy,
+              className: 'dsh-pet-cfg__visBtn is-on',
+              onClick: props.onSetActive,
+              children: t('activePetSetBtn'),
+            }),
+      ],
+    });
+  };
+}
+
 /**
  * 造「名字 / 大小」两格；显示开关独立成上方状态条。
  *

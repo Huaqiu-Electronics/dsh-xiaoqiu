@@ -65,10 +65,11 @@ function control(tree: unknown, tag: string, match: (props: Record<string, unkno
   return found;
 }
 
-/** 显示状态条里的「显示 / 隐藏」两个大按钮。 */
+/** 显示状态条里的「显示 / 隐藏」两个大按钮（排除 ActiveBar 的「设为展示」按钮）。 */
 function visibilityButtons(tree: unknown): Node[] {
   return flatten(tree).filter((node) => node.tag === 'button'
-    && String(node.props.className).includes('dsh-pet-cfg__visBtn'));
+    && String(node.props.className).includes('dsh-pet-cfg__visBtn')
+    && node.props.children !== 'activePetSetBtn');
 }
 
 /** 找显示状态条本身，断言当前状态样式。 */
@@ -182,6 +183,9 @@ describe('PetCard —— 宠物配置卡', () => {
       true,
       '删除按钮应被禁用',
     );
+    // ActiveBar 的「设为展示」按钮忙时也要禁用。
+    const setActiveBtn = flatten(tree).find((node) => node.tag === 'button' && node.props.children === 'activePetSetBtn');
+    assert.equal(setActiveBtn?.props.disabled, true, '设为展示按钮忙时应被禁用');
   });
 });
 

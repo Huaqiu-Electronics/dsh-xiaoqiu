@@ -156,7 +156,9 @@ function createWindows({
     return buildDeskGeometry(screen.getAllDisplays(), screen.getPrimaryDisplay().id, process.platform);
   }
 
-  /** 桌面宠物列表（[{id,size,index}]）：宿主经 DSH_PET_PETS 透传；空数组表示明确不建窗。 */
+  /** 桌面宠物列表（[{id,size,index}]）：宿主经 DSH_PET_PETS 透传；空数组表示明确不建窗。
+   *  index 必须是「宠物在 flattenConfigPets 全量列表里的位置」——渲染端按 pets[petIndex] 取实例，
+   *  不能用数组下标（activePetId 过滤后只剩一只时，数组下标 0 永远取到 main，橘猫永远画不出）。 */
   function petsFromEnv() {
     try {
       const arr = JSON.parse(process.env.DSH_PET_PETS || '');
@@ -164,7 +166,7 @@ function createWindows({
         return arr.map((pet, index) => ({
           id: String(pet?.id ?? `pet-${index}`),
           size: Number(pet?.size) > 0 ? Number(pet.size) : 462,
-          index,
+          index: Number.isInteger(pet?.index) ? Number(pet.index) : index,
         }));
       }
     } catch {
